@@ -52,15 +52,31 @@ export const ECON = {
 };
 
 export const BASTION = {
-  hp: 7800, // brief 6000, +30% (balance sim)
+  hp: 12000,
   armour: 1,
-  turretDamage: 39, // brief 30, +30%
-  turretInterval: 0.8, // brief 1.0, -20%
-  turretRange: 5,
+  turretDamage: 45,
+  turretInterval: 1,
+  turretRange: 6,
+  turretSplash: 1.0,
   detect: 4,
   airOnlyMult: 0.5,
   overtimeWave: 18,
   overtimeStep: 0.15,
+  /** HP/s regenerated while no enemy is within regenClear cells of the face. */
+  regen: 0,
+  regenClear: 8,
+};
+
+/** Phase 1.5 defender advantage. */
+export const DEFENCE = {
+  /** Units within this many cells of their own Bastion take less damage. */
+  homeRange: 12,
+  homeReduction: 0.2,
+  /** Trailing side (lower Bastion HP %) gets +catchUpStep income per 10 points behind. */
+  catchUpStep: 0.03,
+  catchUpMax: 0.3,
+  /** Bounty multiplier for kills made in the enemy's half (victim in its own half). */
+  deepBounty: 1,
 };
 
 export const UPGRADE = {

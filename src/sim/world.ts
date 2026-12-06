@@ -1,5 +1,5 @@
 import {
-  AURA_EVERY, BASTION, BASTION_DEPTH, CC_IMMUNITY, DAMAGE_TABLE, BASE_ARMOUR, DT, ECON, FIELD_H, FIELD_W,
+  AURA_EVERY, BASTION, DEFENCE, BASTION_DEPTH, CC_IMMUNITY, DAMAGE_TABLE, BASE_ARMOUR, DT, ECON, FIELD_H, FIELD_W,
   GRID_ROWS, HERO, LEASH_GAP, MOVE_SPEED, PREP_TIME, RACE_NUMBERS, RADIUS, RESONANCE_THRESHOLDS, SEARCH,
   SPARK_COOLDOWN, SPROUT, STALEMATE_TIME, T3_ARMOUR_BONUS, TICK_HZ, TRIAD, UNIT_CAP, UPGRADE, WAVE_INTERVAL,
 } from '../data/balance';
@@ -107,6 +107,8 @@ export class Sim {
   nextUnitId = 1;
   nextCardId = 1;
   winner: -1 | 0 | 1 | 2 = -1; // 2 = draw
+  /** Side that first got an army worth 2x the other's (balance metric). */
+  firstBigFight: -1 | 0 | 1 = -1;
   beaconHolder: -1 | 0 | 1 = -1;
   beaconTimer: [number, number] = [0, 0];
   beaconCount: [number, number] = [0, 0];
@@ -392,7 +394,29 @@ export class Sim {
     }
   }
 
+  /** Catch-up income bonus for `side` (0 when not trailing). */
+  catchUp(side: 0 | 1): number {
+    const me = this.sides[side].bastionHp / BASTION.hp;
+    const foe = this.sides[1 - side].bastionHp / BASTION.hp;
+    if (me >= foe) return 0;
+    const steps = Math.floor(((foe - me) * 100 + 1e-9) / 10);
+    return Math.min(DEFENCE.catchUpMax, steps * DEFENCE.catchUpStep);
+  }
+
+  /** Living army value (cost per body) of a side. */
+  armyValue(side: 0 | 1): number {
+    let v = 0;
+    for (const u of this.units) if (u.alive && u.side === side && !u.summoned) v += u.def.cost / (u.isHero ? 1 : u.def.pack);
+    return v;
+  }
+
   spawnWave(): void {
+    // first big fight: the first time one army is worth at least twice the other's (and worth something)
+    if (this.firstBigFight === -1 && this.wave >= 2) {
+      const a = this.armyValue(0);
+      const b = this.armyValue(1);
+      if (Math.max(a, b) >= 400 && Math.max(a, b) >= 2 * Math.min(a, b)) this.firstBigFight = a > b ? 0 : 1;
+    }
     this.wave++;
     this.pushEvent('wave', 0, 0, 0).value = this.wave;
     const spawned: Unit[] = [];
@@ -462,7 +486,7 @@ export class Sim {
     }
     // income
     for (const s of this.sides) {
-      const inc = waveIncome(this.wave, s.investCount, this.beaconHolder === s.side, s.incomeMult);
+      const inc = Math.round(waveIncome(this.wave, s.investCount, this.beaconHolder === s.side, s.incomeMult) * (1 + this.catchUp(s.side)));
       s.gold += inc;
       s.stats.goldEarned += inc;
     }
@@ -1180,6 +1204,7 @@ export class Sim {
     let m = 1;
     if (t.markUntil > this.tick) m *= 1 + t.markAmp;
     if (t.lightAmp) m *= 1.1;
+    if (this.distToBastion(t, t.side) <= DEFENCE.homeRange) m *= 1 - DEFENCE.homeReduction;
     const br = ability(t.def, 'brace');
     if (br && t.combatStartTick >= 0 && this.tick - t.combatStartTick < br.duration * TICK_HZ) m *= 1 - br.reduction;
     return m;
@@ -1411,6 +1436,17 @@ export class Sim {
 
   private turrets(): void {
     for (const s of this.sides) {
+      // regeneration while no enemy is near
+      if (BASTION.regen > 0 && s.bastionHp < BASTION.hp) {
+        let near = false;
+        for (const u of this.units) {
+          if (u.alive && u.side !== s.side && this.distToBastion(u, s.side) <= BASTION.regenClear) {
+            near = true;
+            break;
+          }
+        }
+        if (!near) s.bastionHp = Math.min(BASTION.hp, s.bastionHp + BASTION.regen * DT);
+      }
       s.turretCd -= DT;
       if (s.turretCd > 0) continue;
       let best: Unit | null = null;
@@ -1428,10 +1464,25 @@ export class Sim {
         continue;
       }
       s.turretCd += BASTION.turretInterval;
+      const bx = best.x;
+      const by = best.y;
+      const bid = best.id;
       this.damage(null, best, BASTION.turretDamage, 'pierce', false, s.side, 'bastion');
-      const ev = this.pushEvent('shot', s.side, best.x, s.side === 0 ? BASTION_DEPTH - 0.4 : FIELD_H - BASTION_DEPTH + 0.4);
-      ev.x2 = best.x;
-      ev.y2 = best.y;
+      // splash (100% -> 50% at the edge), hits ground and air, ignores cloak
+      const r = BASTION.turretSplash;
+      if (r > 0) {
+        const k = this.query(bx - r - 1, by - r - 1, bx + r + 1, by + r + 1);
+        for (let j = 0; j < k; j++) {
+          const o = this.units[this.qbuf[j]];
+          if (!o.alive || o.side === s.side || o.id === bid) continue;
+          const d = Math.sqrt(dist2xy(o.x, o.y, bx, by)) - o.r;
+          if (d > r) continue;
+          this.damage(null, o, BASTION.turretDamage * (1 - 0.5 * Math.max(0, d) / r), 'pierce', false, s.side, 'bastion');
+        }
+      }
+      const ev = this.pushEvent('shot', s.side, bx, s.side === 0 ? BASTION_DEPTH - 0.4 : FIELD_H - BASTION_DEPTH + 0.4);
+      ev.x2 = bx;
+      ev.y2 = by;
       ev.dtype = 'turret';
       ev.typeId = 'bastion';
     }
@@ -1456,7 +1507,8 @@ export class Sim {
       s.stats.deaths[def.id] = (s.stats.deaths[def.id] ?? 0) + 1;
       if (!u.summoned) {
         const killer = this.sides[u.killedBySide];
-        const b = bounty(def, u.isHero);
+        const deep = u.side === 0 ? u.y < FIELD_H / 2 : u.y > FIELD_H / 2;
+        const b = bounty(def, u.isHero) * (deep ? DEFENCE.deepBounty : 1);
         killer.gold += b;
         killer.stats.goldEarned += b;
         killer.stats.kills++;

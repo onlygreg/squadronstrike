@@ -110,3 +110,22 @@ Phase 1 report.
 ## Name
 
 - Greg renamed the game to **Squadron Strike** (repo `onlygreg/squadronstrike`). The brief's working title was RANK & FILE. Note: the brief asks for no names from the StarCraft II arcade map *Nexus Squadron Strike*; the overlap was flagged to Greg, and the rename is applied at his request. The Vite base stays relative (`./`), which works at `/squadronstrike/` on Pages.
+
+## Phase 1.5 — step 1: defender advantage
+
+Implemented as asked: Bastion 12,000 HP; turret 45 Pierce / 1 s, range 6, splash 1.0 (100% → 50%), G+A; home ground
+(−20% damage taken within 12 cells of own Bastion, edge distance to the face); catch-up income (+3% per full 10 points of
+Bastion-HP% behind, max +30%, applied to wave income); overtime unchanged. Optional levers added to `DEFENCE`/`BASTION` in
+balance data but left off (`regen: 0`, `deepBounty: 1`) because they weren't needed.
+
+Bot fixes that were needed for pacing: grids filled up (80 cards) while gold piled up and armies stalled forever; the bot
+now pours spare gold into upgrades from wave 6 and, with a full grid, sells its two cheapest lower-tier cards to make room.
+
+"First big fight" metric: at each wave spawn from wave 3, the first time one living army (cost per body) is worth at least
+2× the other's and at least 400 gold. Results (120 Normal bot matches): median 6.4 min (was 3.8), first-big-fight winner
+wins 57% (was effectively ~100% via snowball). Tried home ground 10 cells / 15%: no better, so kept the brief's values.
+
+Not solved: ~17% of matches reach wave 30. Cause: late game both grids are full, and the spawn-cell push shoves any
+attacker standing in the defender's 10 formation rows back to mid-field every 20 s, so a 2× army can sit at the enemy's
+front row for several waves. Overtime only scales damage to Bastions, so it can't break that. Suggested fix for Greg:
+let overtime also shrink the spawn push (e.g. only push out of the front 5 rows from wave 18).

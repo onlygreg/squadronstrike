@@ -129,8 +129,9 @@ interface SideResult {
   bodies: Record<string, number>;
   deaths: Record<string, number>;
   cardsAt15: number;
+  techWave: [number, number];
 }
-interface BotResult { kind: 'bot'; seed: number; winner: number; time: number; wave: number; sides: [SideResult, SideResult] }
+interface BotResult { kind: 'bot'; seed: number; winner: number; time: number; wave: number; firstBig: number; sides: [SideResult, SideResult] }
 interface ScriptedResult { kind: 'scripted'; idx: number; seed: number; aWon: boolean; draw: boolean; time: number; wave: number; costA: number; costB: number }
 type Result = BotResult | ScriptedResult;
 
@@ -145,10 +146,16 @@ function runJob(job: Job): Result {
     const sim = new Sim({ seed: job.seed });
     const bots = [new Bot(sim, 0, job.p0, 'Normal', job.seed), new Bot(sim, 1, job.p1, 'Normal', job.seed + 7777)];
     const at15 = [0, 0];
+    const techWave: [number, number][] = [[-1, -1], [-1, -1]];
     while (sim.winner === -1 && sim.wave <= 45) {
       bots[0].update();
       bots[1].update();
       sim.step();
+      for (const k of [0, 1]) {
+        const t = sim.sides[k].tech;
+        if (t >= 2 && techWave[k][0] < 0) techWave[k][0] = sim.wave + 1;
+        if (t >= 3 && techWave[k][1] < 0) techWave[k][1] = sim.wave + 1;
+      }
       if (sim.wave === 15 && !at15[0]) {
         at15[0] = sim.sides[0].cards.length;
         at15[1] = sim.sides[1].cards.length;
@@ -163,10 +170,10 @@ function runJob(job: Job): Result {
       }
       return {
         personality: i === 0 ? job.p0 : job.p1, race: mainRace(s.stats.invested), cards, heroes,
-        damage: s.stats.damage, invested: s.stats.invested, bodies: s.stats.bodies, deaths: s.stats.deaths, cardsAt15: at15[i],
+        damage: s.stats.damage, invested: s.stats.invested, bodies: s.stats.bodies, deaths: s.stats.deaths, cardsAt15: at15[i], techWave: techWave[i],
       };
     }) as [SideResult, SideResult];
-    return { kind: 'bot', seed: job.seed, winner: sim.winner, time: sim.time, wave: sim.wave, sides };
+    return { kind: 'bot', seed: job.seed, winner: sim.winner, time: sim.time, wave: sim.wave, firstBig: sim.firstBigFight, sides };
   }
   const sc = SCRIPTED[job.idx];
   const sim = new Sim({ seed: job.seed, lab: true });
@@ -247,6 +254,17 @@ function report(results: Result[], full: boolean, secs: number): string {
     `- Cards on the grid at wave 15: average ${avg15.toFixed(1)} (target 20–30; ${c15.length} sides reached wave 15).`,
     `- Matches reaching wave 30: ${w30.length}${w30.length ? ` (seeds ${w30.map((b) => b.seed).join(', ')})` : ''}.`,
     `- Draws / unfinished: ${bots.filter((b) => b.winner === 2 || b.winner === -1).length}.`, '');
+  const fb = bots.filter((b) => b.firstBig >= 0);
+  const fbw = fb.filter((b) => b.winner === b.firstBig).length / Math.max(1, fb.length);
+  L.push('## First big fight', '', `"First big fight" = the first wave spawn (from wave 3) at which one living army is worth at least 2x the other's (and at least 400 gold). It happened in ${fb.length}/${bots.length} matches; its winner won the match ${pct(fbw)} of the time (target well under 80%).`, '');
+  if (fbw >= 0.8) flags.push(`First big fight decides ${pct(fbw)} of matches.`);
+  const sidesAll = bots.flatMap((b) => b.sides);
+  const by = (k: 0 | 1, w: number) => sidesAll.filter((s) => s.techWave[k] > 0 && s.techWave[k] <= w).length / Math.max(1, sidesAll.length);
+  const medTech = (k: 0 | 1) => { const v = sidesAll.map((s) => s.techWave[k]).filter((x) => x > 0).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : -1; };
+  const t2m = bots.filter((b) => b.sides.some((s) => Object.keys(s.bodies).some((id) => UNIT_BY_ID[id]?.tier === 2))).length / Math.max(1, bots.length);
+  const t3m = bots.filter((b) => b.sides.some((s) => Object.keys(s.bodies).some((id) => UNIT_BY_ID[id]?.tier === 3))).length / Math.max(1, bots.length);
+  L.push('## Tech', '', `- Tier II bought by ${pct(by(0, 99))} of sides (median wave ${medTech(0)}; ${pct(by(0, 6))} by wave 6). Tier III by ${pct(by(1, 99))} (median wave ${medTech(1)}; ${pct(by(1, 11))} by wave 11).`,
+    `- Matches where a Tier II unit took the field: ${pct(t2m)}. Tier III: ${pct(t3m)}.`, '');
   if (med < 6 || med > 9) flags.push(`Median match length ${med.toFixed(1)} min is outside 6–9.`);
   if (w30.length) flags.push(`${w30.length} match(es) reached wave 30.`);
 

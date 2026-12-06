@@ -1,4 +1,4 @@
-import { ECON, GRID_COLS, GRID_ROWS, TICK_HZ } from '../data/balance';
+import { BASTION, ECON, GRID_COLS, GRID_ROWS, TICK_HZ } from '../data/balance';
 import { RACE_IDS } from '../data/races';
 import { PHASE1_UNITS, UNIT_BY_ID } from '../data/units';
 import type { RaceId, UnitDef } from '../data/types';
@@ -129,12 +129,12 @@ export class Bot {
     const diff = this.difficulty;
     const spendFrac = diff === 'Easy' ? 0.7 : 1;
 
-    // tech
+    // tech: Tier II by ~wave 5, Tier III by ~wave 10 (later on Easy, a bit later for Swarm), unless about to lose
+    const foe = sim.sides[1 - this.side];
+    const losing = s.bastionHp / BASTION.hp < 0.4 && s.bastionHp < foe.bastionHp;
+    const techDue = (tier: 2 | 3) => (tier === 2 ? 5 : 10) + (diff === 'Easy' ? 4 : 0) + (this.personality === 'Swarm' ? 2 : 0) - 1;
     const t = sim.techAvailable(this.side);
-    if (t && t.ready) {
-      const reserve = t.tier === 2 ? 0 : 100;
-      if (s.gold >= t.cost + reserve && (t.tier === 2 ? wave >= 3 : wave >= 8)) sim.buyTech(this.side);
-    }
+    if (t && t.ready && !losing && wave >= techDue(t.tier) && s.gold >= t.cost) sim.buyTech(this.side);
     // invest early
     const investCap = this.personality === 'Swarm' ? 2 : this.personality === 'Champion' ? 5 : 4;
     if (wave >= 2 && wave <= 10 && s.investCount < investCap && s.investCount < wave / 2) {
@@ -188,10 +188,15 @@ export class Bot {
     // buy cards (save up for the next tech tier when it is close)
     let keep = this.personality === 'Champion' && wave >= 6 ? s.gold * 0.25 : 0;
     const nt = sim.techAvailable(this.side);
-    if (nt && diff !== 'Easy') {
-      const saveFrom = nt.tier === 2 ? 2 : 6;
-      // only start saving once at least half the price is already in the bank
-      if (wave >= saveFrom && this.personality !== 'Swarm' && s.gold >= nt.cost * 0.5) keep = Math.max(keep, Math.min(s.gold * 0.7, nt.cost));
+    if (nt && !losing) {
+      // save over the two waves before the tech is due
+      const due = techDue(nt.tier);
+      if (wave >= due - 2) keep = Math.max(keep, Math.min(s.gold * (wave >= due ? 1 : 0.6), nt.cost));
+    }
+    // full grid: make room by selling a couple of the cheapest cards once better tiers are open
+    if (s.cards.length >= 72 && s.tech >= 2 && s.gold >= 400) {
+      const cheap = s.cards.filter((c) => !c.hero).sort((a, b) => UNIT_BY_ID[a.typeId].cost - UNIT_BY_ID[b.typeId].cost || b.row - a.row || a.id - b.id);
+      for (const c of cheap.slice(0, 2)) if (UNIT_BY_ID[c.typeId].tier < s.tech) sim.sellCard(this.side, c.id);
     }
     let budget = (s.gold - keep) * spendFrac;
     let guard = 0;
@@ -215,6 +220,27 @@ export class Bot {
       const r = sim.placeCard(this.side, best.id, spot.col, spot.row);
       if (!r.ok) break;
       budget -= best.cost;
+    }
+    // leftover gold (grid full or nothing worth buying): pour it into upgrades
+    if (wave >= 6 && s.gold - keep > 300) {
+      const owned = this.ownedCounts();
+      for (let i = 0; i < 40 && s.gold - keep > 150; i++) {
+        let bestId = '';
+        let bestTr: Track = 'atk';
+        let bestP = Infinity;
+        for (const [id, n] of owned) {
+          for (const tr of (ROLE[id] === 'tank' ? ['atk', 'hp', 'arm'] : ['atk', 'hp']) as Track[]) {
+            const p = sim.upgradePrice(this.side, id, tr) / n;
+            if (p < bestP) {
+              bestP = p;
+              bestId = id;
+              bestTr = tr;
+            }
+          }
+        }
+        if (!bestId || sim.upgradePrice(this.side, bestId, bestTr) > s.gold - keep) break;
+        sim.buyUpgrade(this.side, bestId, bestTr);
+      }
     }
   }
 

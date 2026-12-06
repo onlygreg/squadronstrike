@@ -5,7 +5,13 @@ and report so I can play it on my phone. Don't ask me questions
 along the way: make sensible calls and log them in
 docs/DECISIONS.md.
 
-This brief ends with the line END OF BRIEF. If that line is
+This brief ends with the line ## Phase 1.5 changes
+
+This document stays the single source of truth: rules changed in
+Phase 1.5 are edited in place above and marked [Phase 1.5].
+Balance numbers that moved are listed in docs/DECISIONS.md.
+
+END OF BRIEF. If that line is
 missing, the text was cut off: stop and tell me.
 
 Before coding:
@@ -144,8 +150,14 @@ Other rules:
   wave.
 - Tech: Tier II costs 350 (from wave 3). Tier III costs 750
   (needs Tier II, from wave 7).
-- Bastion: 6,000 HP, Heavy (armour 1). Turret: 30 Pierce every
-  1 s, range 5, hits G+A.
+- Bastion: 12,000 HP, Heavy (armour 1). Turret: 45 Pierce every
+  1 s, range 6, splash 1.0, hits G+A. Bastions detect within 4
+  cells. [Phase 1.5; was 6,000 HP, 30 Pierce, range 5, no splash]
+- Home ground: units within 12 cells of their own Bastion take
+  20% less damage. [Phase 1.5]
+- Catch-up income: the side whose Bastion has the lower HP % gets
+  +3% wave income for every 10 percentage points it trails by
+  (max +30%). [Phase 1.5]
 - Overtime: from wave 18, damage to Bastions +15% per wave
   (compounding).
 - Destroy the enemy Bastion to win. Target length: 6–9 minutes.
@@ -576,5 +588,11 @@ the tests and the build, update docs/PROGRESS.md, then commit.
    run, how to play).
 Then STOP. Tell me what works, how to play, the Pages URL, known
 issues, and anything in this brief you'd change before Phase 2.
+
+## Phase 1.5 changes
+
+This document stays the single source of truth: rules changed in
+Phase 1.5 are edited in place above and marked [Phase 1.5].
+Balance numbers that moved are listed in docs/DECISIONS.md.
 
 END OF BRIEF

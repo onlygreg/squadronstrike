@@ -152,3 +152,32 @@ Tier III card until it owns 2 (+1 every 4 waves). Result: Tier II median wave 4 
 
 Side effect: Tier III units now decide more games, which exposed race gaps (Cog 75%, Gloam 30%) and pushed Champion to
 74% (it promotes its Tier III tank). Those are handled in step 4.
+
+## Phase 1.5 — step 4: race and personality balance
+
+Measured with two new quick tools besides the balance sim: `tools/race.sh` (Balanced bots with forced races, every race
+pair, 384 matches) and `tools/pers.sh` (one personality vs the other five, 320 matches). The 120-match `--fast` sim has
+only ~40 sides per personality (±8 points of noise), so it is not precise enough to tune personalities on its own.
+
+Races (start: Cog 68 / Bloom 47 / Gloam 35 head to head):
+- Bloom damage over time, as suggested: Thornspitter bleed 2 → 3 dmg/s, Sporelobber spore cloud 6 → 8 dmg/s; Regrowth
+  2% → 2.5%/s (3% overshot to Bloom 59%).
+- Cog armour edge: Bulwark (Resonance III) +2 → +1 armour. Removing Riveted's +1 armour changed almost nothing, so it
+  stays; the real Cog edge was damage. Ticker 8 → 7, Gatling 10 → 8, Overclock +15% → +10%, Anvil 1900/95 → 1650/85.
+- Gloam: Ambush Strike +50% → +100%, Nightfall +100% → +150%; Ashmoth 70 HP / 9, Hushblade 150 HP / 16, Duskwing
+  400 HP / 30, Lamp Snuffer 450 HP, Mourning Giant 2200 HP / 80. Tried making Ambush Strike ignore armour: Shadow got
+  worse (36 → 28%), so it was reverted.
+- Result: Cog 44 / Bloom 51 / Gloam 55 (±4).
+
+Why the Shadow bot lost: it weighted Gloam and cloaked cards 2.2× and everything else 0.6× on top of the race bonus, so it
+fielded almost no frontline, no Tier II for long stretches, and Lamp Snuffers (no attack) even when the enemy had no
+detectors. It also hoarded gold for Tier III while its army was far smaller. Fixes: Shadow still always plays Gloam but
+leans only 1.3× toward permanently cloaked units; all bots buy Lamp Snuffers only against detectors; all bots stop saving
+(tech, Tier III cards) when their grid is worth under 75% of the enemy's.
+
+Other personalities: Sky's flyer weight 2.6 → 1.8 (it fielded only flyers, and most units hit air); Fortress softened
+(heavy 1.6, tank 1.3, armour-upgrade budget 40%); Champion promotes 1 hero from wave 5 and a 2nd from wave 10 (2 heroes
+from wave 3 made it 64–67% once Tier III units appeared).
+
+Result (`tools/pers.sh`, 320 matches each): Balanced 55, Champion 50, Swarm 52, Fortress 56, Sky 51, Shadow 43.
+Shadow stays a little under 45%: its Gloam-only armies struggle against Fortress (Heavy, armour) at ~30%.

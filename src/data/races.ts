@@ -17,8 +17,8 @@ export const RACES: Record<RaceId, RaceInfo> = {
     trait: 'Riveted: +1 armour; Armour upgrades cost 25% less.',
     resonance: [
       'Salvage: dead Cogwright units refund 5% of their cost.',
-      'Overclock: +15% attack speed.',
-      'Bulwark: +2 armour.',
+      'Overclock: +10% attack speed.',
+      'Bulwark: +1 armour.',
     ],
     heroWords: {
       first: ['Rivetjack', 'Brassbolt', 'Cindergear', 'Copperjaw', 'Ironwhistle', 'Steamhart', 'Ambercog', 'Gaskettle'],
@@ -44,9 +44,9 @@ export const RACES: Record<RaceId, RaceInfo> = {
     colors: { main: '#9a6cff', accent: '#7fe7ff', glow: '#ffd27a' },
     trait: 'Ambush: spawn cloaked until first attack, heal or cast.',
     resonance: [
-      'Ambush Strike: first attack out of cloak deals +50%.',
+      'Ambush Strike: first attack out of cloak deals +100%.',
       'Re-veil: re-cloak after 4 s without attacking or being hit.',
-      'Nightfall: Ambush Strike becomes +100% and stuns 0.5 s.',
+      'Nightfall: Ambush Strike becomes +150% and stuns 0.5 s.',
     ],
     heroWords: {
       first: ['Wickwane', 'Veilmourn', 'Hushlight', 'Moonmask', 'Ashveil', 'Duskmirror', 'Candlewisp', 'Gloamhollow'],

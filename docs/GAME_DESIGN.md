@@ -5,13 +5,7 @@ and report so I can play it on my phone. Don't ask me questions
 along the way: make sensible calls and log them in
 docs/DECISIONS.md.
 
-This brief ends with the line ## Phase 1.5 changes
-
-This document stays the single source of truth: rules changed in
-Phase 1.5 are edited in place above and marked [Phase 1.5].
-Balance numbers that moved are listed in docs/DECISIONS.md.
-
-END OF BRIEF. If that line is
+This brief ends with the line END OF BRIEF. If that line is
 missing, the text was cut off: stop and tell me.
 
 Before coding:
@@ -227,13 +221,13 @@ Heavy. Brass, amber and copper; hexagons, rivets, gears.
 - Trait, Riveted: Cogwright units get +1 armour, and their Armour
   upgrades (type and hero) cost 25% less.
 - I Salvage: dead Cogwright units refund 5% of their cost.
-- II Overclock: +15% attack speed.
-- III Bulwark: +2 armour for all Cogwright units.
+- II Overclock: +15% attack speed. [Phase 1.5: +10%]
+- III Bulwark: +2 armour for all Cogwright units. [Phase 1.5: +1]
 
 THE VERDANT BLOOM: a living fungal forest. Mostly Light, cheap
 and numerous. Moss green, teal glow, magenta caps; round, wobbly
 shapes.
-- Trait, Regrowth: regenerate 2% max HP per second after 3 s
+- Trait, Regrowth: regenerate 2% [Phase 1.5: 2.5%] max HP per second after 3 s
   without taking damage.
 - I Spore Burst: dying Bloom units reveal cloaked enemies within
   2 cells for 4 s.
@@ -246,9 +240,10 @@ Mostly Ethereal. Violet, indigo, pale cyan, candle gold; thin
 crescents and flickering outlines.
 - Trait, Ambush: Gloam units spawn cloaked and stay cloaked until
   they first attack, heal or cast. Passive auras don't break it.
-- I Ambush Strike: first attack out of cloak deals +50%.
+- I Ambush Strike: first attack out of cloak deals +50%. [Phase 1.5: +100%]
 - II Re-veil: re-cloak after 4 s without attacking or being hit.
 - III Nightfall: Ambush Strike becomes +100% and stuns 0.5 s.
+  [Phase 1.5: +150%]
 - Permanently cloaked Gloam units (Hushblade) get Ambush Strike
   and Nightfall on their first attack each wave, and again after
   Re-veil's 4 s without attacking or being hit, without ever
@@ -329,6 +324,7 @@ THE VERDANT BLOOM
 *Thornspitter: T1, 65 · ground · Light
   Pierce range 4, G+A · HP 120 · 8 / 1.0 s
   Barbs: hits add a 2 dmg/s bleed for 3 s (stacks 3×).
+  [Phase 1.5: 3 dmg/s]
 Puffcap: T1, 75 · flying · Light
   No attack · HP 160
   Detector (radius 4). Bursts on death: enemies within 2 cells
@@ -347,7 +343,7 @@ Barkback Brute: T2, 200 · ground · Heavy
   Bark: every 8 s, enemies within 2 cells must attack it for 2 s.
 *Sporelobber: T2, 220 · ground · Light
   Arcane range 7 (min 2), splash 1.2, G · HP 300 · 60 / 2.5 s
-  Pods leave a 3 s spore cloud (6 dmg/s) that reveals cloaked
+  Pods leave a 3 s spore cloud (6 dmg/s [Phase 1.5: 8]) that reveals cloaked
   enemies inside.
 Vine Lasher: T2, 180 · ground · Light
   Pierce range 3, G · HP 400 · 20 / 0.8 s
@@ -440,8 +436,13 @@ Moonlit Watcher: T3, 470 · flying · Ethereal
   Fortress, Sky, Shadow, Champion) and difficulties Easy /
   Normal / Hard / Brutal. Only Brutal cheats (+20% income).
   Champion promotes 2–3 cards and pours gold into them.
-  [Phase 1.5] Champion promotes 2 cards from wave 3 (3 from wave
-  9) and spends up to 25% of its gold on their cheap hero levels.
+  [Phase 1.5] Champion promotes its best card from wave 5 and a
+  second from wave 10, and spends up to 25% of its gold on their
+  cheap hero levels. Shadow always plays Gloam and leans only
+  slightly toward permanently cloaked units; Sky leans toward
+  flyers and anti-air; Fortress toward Heavy units and tanks.
+  Every bot buys Lamp Snuffers only against detectors, and stops
+  saving for tech when its grid is worth under 75% of the enemy's.
 - [Phase 1.5] Tech timing: Normal and harder bots buy Tier II by
   wave 4–5 and Tier III by wave 9–10 (Easy 4 waves later, Swarm 2
   later), saving gold for two waves beforehand, unless they are
@@ -604,5 +605,18 @@ issues, and anything in this brief you'd change before Phase 2.
 This document stays the single source of truth: rules changed in
 Phase 1.5 are edited in place above and marked [Phase 1.5].
 Balance numbers that moved are listed in docs/DECISIONS.md.
+
+Phase 1.5 unit numbers (brief value → current; the live values
+are in src/data/units.ts and docs/UNITS.md):
+- Ticker Rifle damage 8 → 7.
+- Gearstorm Gatling damage 10 → 8.
+- The Anvil HP 1900 → 1650, damage 95 → 85.
+- Ashmoth (brief 55 HP / 6) → 70 HP / 9 each.
+- Hushblade (brief 100 HP / 11) → 150 HP / 16.
+- Duskwing Harrier HP 380 → 400, damage 25 → 30.
+- Lamp Snuffer HP 360 → 450.
+- Mourning Giant HP 1900 → 2200, damage 60 → 80.
+- Phase 1 changes that stay: Rivetjack HP 185, Mossling 55 HP /
+  5, Thornspitter HP 140, Truffle Hound HP 430.
 
 END OF BRIEF

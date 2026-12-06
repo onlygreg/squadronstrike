@@ -72,7 +72,7 @@ describe('Lamp Snuffer', () => {
 });
 
 describe('Gloam Ambush', () => {
-  it('Gloam units spawn cloaked and first attack out of cloak deals +50% with Resonance I', () => {
+  it('Gloam units spawn cloaked and first attack out of cloak deals +100% with Resonance I', () => {
     const sim = newSim();
     sim.placeCard(0, 'lantern', 0, 5);
     sim.placeCard(0, 'ashmoth', 1, 5);
@@ -83,9 +83,9 @@ describe('Gloam Ambush', () => {
     const t = sim.spawnAt(1, 'testDummy', 4, 23);
     run(sim, 0.05);
     expect(l.cloaked).toBe(false);
-    expect(t.maxHp - t.hp).toBeCloseTo(9 * 0.75 * 1.5);
+    expect(t.maxHp - t.hp).toBeCloseTo(9 * 0.75 * 2);
     run(sim, 1.0);
-    expect(t.maxHp - t.hp).toBeCloseTo(9 * 0.75 * 2.5); // second hit normal
+    expect(t.maxHp - t.hp).toBeCloseTo(9 * 0.75 * 3); // second hit normal
   });
   it('Hushblade gets Ambush Strike without ever losing cloak', () => {
     const sim = newSim();
@@ -97,12 +97,12 @@ describe('Gloam Ambush', () => {
     run(sim, 0.05);
     expect(hb.cloaked).toBe(true);
     const dmg = UNIT_BY_ID.hushblade.attack!.damage;
-    expect(t.maxHp - t.hp).toBeCloseTo(dmg * 1.5 * 1.5);
+    expect(t.maxHp - t.hp).toBeCloseTo(dmg * 1.5 * 2);
     run(sim, 1.1);
     expect(hb.cloaked).toBe(true);
-    expect(t.maxHp - t.hp).toBeCloseTo(dmg * 1.5 * 2.5);
+    expect(t.maxHp - t.hp).toBeCloseTo(dmg * 1.5 * 3);
   });
-  it('Nightfall (III) doubles the strike and stuns', () => {
+  it('Nightfall (III) boosts the strike and stuns', () => {
     const sim = newSim();
     for (const [i, id] of ['lantern', 'ashmoth', 'hushblade', 'duskwing', 'lampSnuffer', 'mourningGiant'].entries()) sim.placeCard(0, id, i, 6);
     sim.applyResonance();

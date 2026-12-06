@@ -60,8 +60,8 @@ describe('Resonance and Triad', () => {
     for (const [i, id] of ['rivetjack', 'ticker', 'searchlight', 'sootSapper', 'gatling', 'anvil'].entries()) sim.placeCard(0, id, i, 9);
     sim.spawnWave();
     const rj = sim.units.find((u) => u.def.id === 'rivetjack')!;
-    expect(rj.armour).toBe(1 + 1 + 2); // heavy + Riveted + Bulwark
-    expect(rj.spdBonus).toBeCloseTo(0.15);
+    expect(rj.armour).toBe(1 + 1 + 1); // heavy + Riveted + Bulwark
+    expect(rj.spdBonus).toBeCloseTo(0.1);
   });
 });
 
@@ -93,7 +93,7 @@ describe('upgrades', () => {
     const t = sim.spawnAt(1, 'testDummy', 4, 23);
     expect(sim.attackInterval(g)).toBeLessThan(0.05);
     run(sim, 1);
-    const perHit = 10 * 7 * 1.5;
+    const perHit = UNIT_BY_ID.gatling.attack!.damage * 7 * 1.5;
     const hits = Math.round((t.maxHp - t.hp) / perHit);
     expect(hits).toBeGreaterThan(30); // more attacks than the 20 ticks in a second
     expect(Number.isFinite(t.hp)).toBe(true);

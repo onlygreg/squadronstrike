@@ -36,9 +36,9 @@ const ROLE_ROWS: Record<Role, number[]> = {
 const PERSONALITY_WEIGHT: Record<Personality, (d: UnitDef) => number> = {
   Balanced: () => 1,
   Swarm: (d) => (d.tier === 1 ? 2.2 : d.tier === 2 ? 0.6 : 0.3) * (d.pack > 1 ? 1.8 : 1),
-  Fortress: (d) => (d.body === 'heavy' ? 2 : 0.6) * (ROLE[d.id] === 'tank' ? 1.6 : 1),
-  Sky: (d) => (d.flying ? 2.6 : d.attack && d.attack.hits !== 'G' ? 1.2 : 0.5),
-  Shadow: (d) => (d.permCloak || d.race === 'gloam' ? 2.2 : 0.6) * (d.id === 'lampSnuffer' ? 1.5 : 1),
+  Fortress: (d) => (d.body === 'heavy' ? 1.6 : 0.7) * (ROLE[d.id] === 'tank' ? 1.3 : 1),
+  Sky: (d) => (d.flying ? 1.8 : d.attack && d.attack.hits !== 'G' ? 1.1 : 0.7),
+  Shadow: (d) => (d.permCloak ? 1.3 : 1),
   Champion: (d) => (d.tier >= 2 ? 1.5 : 0.8),
 };
 
@@ -48,6 +48,7 @@ interface EnemyRead {
   heavy: number;
   ethereal: number;
   lowDamage: number;
+  detectors: number;
   total: number;
 }
 
@@ -81,7 +82,7 @@ export class Bot {
 
   private read(): EnemyRead {
     const snap = this.sim.sides[1 - this.side].lastSpawn;
-    const r: EnemyRead = { flyers: 0, cloaked: 0, heavy: 0, ethereal: 0, lowDamage: 0, total: 0 };
+    const r: EnemyRead = { flyers: 0, cloaked: 0, heavy: 0, ethereal: 0, lowDamage: 0, detectors: 0, total: 0 };
     for (const c of snap) {
       const d = UNIT_BY_ID[c.typeId];
       const w = d.cost;
@@ -90,6 +91,7 @@ export class Bot {
       if (d.permCloak || d.race === 'gloam') r.cloaked += w;
       if (d.body === 'heavy') r.heavy += w;
       if (d.body === 'ethereal') r.ethereal += w;
+      if (d.detector) r.detectors += w;
       if (d.attack && d.attack.damage * (d.pack > 1 ? 1 : 1) <= 10) r.lowDamage += w;
     }
     return r;
@@ -113,6 +115,8 @@ export class Bot {
     const tanks = [...owned.entries()].filter(([id]) => ROLE[id] === 'tank').reduce((a, [, n]) => a + n, 0);
     if (role === 'tank' && tanks < 2) s *= 2;
     if (role === 'support' && (owned.get(d.id) ?? 0) >= 2) s *= 0.3;
+    // Lamp Snuffer only pays off against detectors
+    if (d.id === 'lampSnuffer') s *= share(e.detectors) > 0.1 ? (this.personality === 'Shadow' ? 1.5 : 1) : 0.3;
     if (d.id === 'lampSnuffer' && (owned.get(d.id) ?? 0) >= 1 && this.personality !== 'Shadow') s *= 0.3;
     // variety: diminishing returns per copy
     s /= 1 + 0.25 * (owned.get(d.id) ?? 0);
@@ -132,6 +136,9 @@ export class Bot {
     // tech: Tier II by ~wave 5, Tier III by ~wave 10 (later on Easy, a bit later for Swarm), unless about to lose
     const foe = sim.sides[1 - this.side];
     const losing = s.bastionHp / BASTION.hp < 0.4 && s.bastionHp < foe.bastionHp;
+    // army clearly smaller than the enemy's: keep buying cards instead of saving
+    const gridValue = (cards: typeof s.cards) => cards.reduce((v, c) => v + UNIT_BY_ID[c.typeId].cost, 0);
+    const behind = gridValue(s.cards) < 0.75 * gridValue(foe.cards);
     const techDue = (tier: 2 | 3) => (tier === 2 ? 5 : 10) + (diff === 'Easy' ? 4 : 0) + (this.personality === 'Swarm' ? 2 : 0) - 1;
     const t = sim.techAvailable(this.side);
     if (t && t.ready && !losing && wave >= techDue(t.tier) && s.gold >= t.cost) sim.buyTech(this.side);
@@ -140,10 +147,10 @@ export class Bot {
     const nt = sim.techAvailable(this.side);
     if (nt && !losing) {
       const due = techDue(nt.tier);
-      if (wave >= due - 2) keep = Math.min(s.gold * (wave >= due ? 1 : 0.6), nt.cost);
+      if (wave >= due - 2) keep = Math.min(s.gold * (wave >= due ? 0.8 : 0.5) * (behind ? 0.5 : 1), nt.cost);
     }
     let t3Goal: UnitDef | null = null;
-    if (s.tech >= 3 && !losing) {
+    if (s.tech >= 3 && !losing && !behind) {
       const t3Owned = s.cards.filter((c) => UNIT_BY_ID[c.typeId].tier === 3).length;
       if (t3Owned < 2 + Math.floor((wave - techDue(3)) / 4)) {
         const owned = this.ownedCounts();
@@ -163,13 +170,13 @@ export class Bot {
     // invest early
     const investCap = this.personality === 'Swarm' ? 2 : this.personality === 'Champion' ? 5 : 4;
     if (wave >= 2 && wave <= 10 && s.investCount < investCap && s.investCount < wave / 2) {
-      if (free() >= investCost(s.investCount) + 120) sim.invest(this.side);
+      if (s.gold >= investCost(s.investCount) + 120) sim.invest(this.side); // investing pays for the tech too
     }
 
-    // champion: promote 2-3 of its best cards early; spend up to 25% of gold on their cheap early hero levels
-    if (this.personality === 'Champion' && wave >= 3) {
+    // champion: promote its best card from wave 5 and a second from wave 10; spend up to 25% of gold on their cheap early hero levels
+    if (this.personality === 'Champion' && wave >= 5) {
       const heroes = s.cards.filter((c) => c.hero).length;
-      const want = wave >= 9 ? 3 : 2;
+      const want = wave >= 10 ? 2 : 1;
       if (heroes < want) {
         const cand = s.cards
           .filter((c) => !c.hero)
@@ -197,7 +204,7 @@ export class Bot {
     // upgrades
     const upgradeFrom = diff === 'Easy' ? 9 : 5;
     if (wave >= upgradeFrom) {
-      const budget = free() * (this.personality === 'Fortress' ? 0.45 : this.personality === 'Swarm' ? 0.3 : 0.35);
+      const budget = free() * (this.personality === 'Fortress' ? 0.4 : this.personality === 'Swarm' ? 0.3 : 0.35);
       let spent = 0;
       const owned = this.ownedCounts();
       const types = [...owned.keys()].sort((a, b) => (owned.get(b)! - owned.get(a)!) || (a < b ? -1 : 1));

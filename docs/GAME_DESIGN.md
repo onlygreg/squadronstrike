@@ -474,6 +474,9 @@ Moonlit Watcher: T3, 470 · flying · Ethereal
   death bursts, light screen shake (toggle). Bake glow into
   pre-rendered textures: no per-sprite shaders or post-FX.
 - Small procedural sound effects with Web Audio; mute button.
+- [Phase 1.5] FPS counter, off by default, switched on in the
+  main-menu settings (saved): frames per second and the worst
+  frame time of each half second, at the top of the screen.
 - Portrait iPhone layout (390 × 844 reference), safe-area insets
   respected, no hover. Every touch target at least 44 px, except
   grid rows, which may shrink to 38 px (see below).

@@ -157,3 +157,19 @@ button.on { border-color: var(--blue); box-shadow: 0 0 8px rgba(63, 208, 255, 0.
 .meter .mbar { height: 8px; border-radius: 4px; }
 
 .grid.enemy .rn { display: none; }
+
+/* FPS counter (Settings) */
+.fps {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #7fff9a;
+  font: 600 11px/1.4 ui-monospace, Menlo, monospace;
+  pointer-events: none;
+}
+.fps.low { color: #ffb347; }

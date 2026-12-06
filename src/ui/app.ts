@@ -13,6 +13,7 @@ import { clear, h, toast } from './dom';
 import { iconUrl } from './icons';
 import { LabTools } from './lab';
 import { deleteSave, listSaves, saveFormation } from './saves';
+import { setFpsCounter } from './fps';
 import { saveSettings, settings } from './settings';
 import { Sheet } from './sheet';
 import { Tips } from './tips';
@@ -35,6 +36,7 @@ export class App {
   private lastDifficulty: Difficulty = 'Normal';
 
   constructor() {
+    setFpsCounter(settings.fps);
     this.ui = document.getElementById('ui')!;
     this.sheet = new Sheet(this);
     this.tips = new Tips(this);
@@ -89,6 +91,7 @@ export class App {
       h('div', { class: 'group' },
         h('button', { class: settings.muted ? '' : 'on', onclick: (e: Event) => { settings.muted = !settings.muted; saveSettings(); (e.target as HTMLElement).classList.toggle('on', !settings.muted); (e.target as HTMLElement).textContent = settings.muted ? '🔇 Sound off' : '🔊 Sound on'; } }, settings.muted ? '🔇 Sound off' : '🔊 Sound on'),
         h('button', { class: settings.shake ? 'on' : '', onclick: (e: Event) => { settings.shake = !settings.shake; saveSettings(); (e.target as HTMLElement).classList.toggle('on', settings.shake); } }, 'Screen shake'),
+        h('button', { class: settings.fps ? 'on' : '', onclick: (e: Event) => { settings.fps = !settings.fps; saveSettings(); setFpsCounter(settings.fps); (e.target as HTMLElement).classList.toggle('on', settings.fps); } }, 'FPS counter'),
         h('button', { onclick: () => { settings.tipsSeen = {}; saveSettings(); toast('Tips will show again'); } }, 'Reset tips')),
       h('div', { class: 'howto', html: `<b>How to play.</b> Buy unit cards and place them on your 8×10 grid. Every 20 s, each card spawns its unit on that spot and the army marches at the enemy Bastion. Row 1 is your front line. Destroy the enemy Bastion to win.` }),
     );

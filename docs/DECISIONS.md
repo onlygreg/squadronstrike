@@ -181,3 +181,10 @@ from wave 3 made it 64–67% once Tier III units appeared).
 
 Result (`tools/pers.sh`, 320 matches each): Balanced 55, Champion 50, Swarm 52, Fortress 56, Sky 51, Shadow 43.
 Shadow stays a little under 45%: its Gloam-only armies struggle against Fortress (Heavy, armour) at ~30%.
+
+## Phase 1.5 — step 5: FPS counter
+
+"FPS counter" toggle next to Sound and Screen shake in the main menu; saved with the other settings. It is a small DOM
+overlay at the top centre showing fps and the worst frame time per half second (orange under 50 fps). It runs its own
+requestAnimationFrame loop only while switched on, so it costs nothing when off. Checked in headless Chromium: 60 fps on
+the menu and in a match, and the setting survives a reload.

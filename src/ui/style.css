@@ -173,3 +173,13 @@ button.on { border-color: var(--blue); box-shadow: 0 0 8px rgba(63, 208, 255, 0.
   pointer-events: none;
 }
 .fps.low { color: #ffb347; }
+
+/* Wide screens (desktop, tablets, landscape): the formation panel docks on the right and the battle stays visible. */
+@media (min-aspect-ratio: 1/1) and (min-width: 760px) {
+  #sheet { left: auto; right: 0; top: calc(var(--sat) + 84px); bottom: calc(var(--sab) + 68px); width: 440px; height: auto;
+    border-top: none; border-left: 1px solid #3a4c8a; border-radius: 16px 0 0 16px; padding-bottom: 6px; transform: translateX(105%);
+    box-shadow: -10px 0 30px rgba(0, 0, 0, 0.5); }
+  #sheet.open { transform: none; }
+  #sheet .grid { margin: 0 auto; }
+  #sheet .shop { flex-wrap: wrap; flex: 0 1 auto; max-height: 40%; overflow-y: auto; touch-action: pan-y; }
+}

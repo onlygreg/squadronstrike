@@ -62,6 +62,8 @@ export class BattleScene extends Phaser.Scene {
   private shake = 0;
   private fpsAvg = 60;
   lowFx = false;
+  /** CSS px on the right covered by a docked panel (wide screens). */
+  rightInset = 0;
   private arts = new Map<string, Art>();
   private clouds: { img: Phaser.GameObjects.Image; v: number }[] = [];
   private pendingDeaths: { x: number; y: number; typeId: string; side: 0 | 1; big: boolean; lift: number; key: string }[] = [];
@@ -660,7 +662,7 @@ export class BattleScene extends Phaser.Scene {
       target -= 1; // keep a little more of your own side in view
       this.focusY += (target - this.focusY) * Math.min(1, dt * 1.5);
     }
-    const viewW = cam.width / z / LX;
+    const viewW = (cam.width - this.rightInset) / z / LX;
     const half = viewW / 2;
     let fy = this.focusY;
     if (viewW >= FIELD_H + 4) fy = FIELD_H / 2;
@@ -674,7 +676,7 @@ export class BattleScene extends Phaser.Scene {
     }
     // put the middle of the road at 64% of the screen height (the HUD sits on top, the bar at the bottom)
     const cy = GROUND_FRONT / 2 - 0.14 * (cam.height / z);
-    cam.centerOn(sx(fy) + jx, cy + jy);
+    cam.centerOn(sx(fy) + this.rightInset / 2 / z + jx, cy + jy);
   }
 
   private bodyPool: Body[] = [];

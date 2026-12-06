@@ -201,3 +201,7 @@ attacker id so the renderer can animate the lunge; no gameplay effect, tests and
 - Detector rings are no longer drawn on the battlefield (they cluttered the side view); the Battle Lab overlay still
   shows them.
 - Not done: no landscape layout (the formation sheet is still portrait-first).
+- Wide screens (desktop/tablet/landscape, aspect ≥ 1 and ≥ 760 px wide): the formation panel docks on the right
+  (440 px, between the HUD and the bottom bar) instead of covering the screen, and the battle camera re-centres in the
+  space left of it. Greg reported the full-width sheet covering the lane on desktop. Phones in portrait keep the
+  bottom sheet.

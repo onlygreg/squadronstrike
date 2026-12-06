@@ -62,9 +62,21 @@ export class Sheet {
     return this.app.ctrl!.mode === 'lab' ? this.editSide : 0;
   }
 
+  private resizeHooked = false;
+
   toggle(force?: boolean) {
+    if (!this.resizeHooked) {
+      this.resizeHooked = true;
+      window.addEventListener('resize', () => {
+        const docked = this.open && window.matchMedia('(min-aspect-ratio: 1/1) and (min-width: 760px)').matches;
+        this.app.scene.rightInset = docked ? this.el.getBoundingClientRect().width || 440 : 0;
+      });
+    }
     this.open = force ?? !this.open;
     this.el.classList.toggle('open', this.open);
+    // on wide screens the panel docks on the right: keep the battle centred in the space that is left
+    const docked = this.open && window.matchMedia('(min-aspect-ratio: 1/1) and (min-width: 760px)').matches;
+    this.app.scene.rightInset = docked ? this.el.getBoundingClientRect().width || 440 : 0;
     if (this.open) {
       this.lastSig = '';
       this.render();

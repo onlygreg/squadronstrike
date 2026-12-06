@@ -129,3 +129,15 @@ Not solved: ~17% of matches reach wave 30. Cause: late game both grids are full,
 attacker standing in the defender's 10 formation rows back to mid-field every 20 s, so a 2× army can sit at the enemy's
 front row for several waves. Overtime only scales damage to Bastions, so it can't break that. Suggested fix for Greg:
 let overtime also shrink the spawn push (e.g. only push out of the front 5 rows from wave 18).
+
+## Phase 1.5 — step 2: heroes
+
+Implemented as asked: promotion costs 0.5× unit cost; hero gets +100% HP, damage and healing and +3 armour; a living
+hero heals 50% of max HP at each wave spawn. Hero tracks stay at half the type-upgrade price (Armour at full price).
+
+The Champion bot was the real problem (0–11% after the rule change). Diagnosed with `tools/pers.sh` (one personality vs
+the other five, 200 matches): it spent 50% of its gold every wave on hero tracks, whose price grows 25% per level, and
+capped its card count, so its army was too small. Turning hero spending off entirely gave 51%. Kept a moderate version
+so the personality still shows heroes: it promotes 2 heroes from wave 3 (3 from wave 9), preferring its highest-tier
+tank, and spends up to 25% of gold on hero levels that cost ≤ 30% of the unit's price. Result: 47% in 120 bot matches
+(target 45–55%). Its weak matchup is still Balanced (~15–20%).

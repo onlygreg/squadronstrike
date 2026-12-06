@@ -183,16 +183,18 @@ formulas, n = levels already bought in that track.
   Phase 2; leave room for them in the data and UI.
 
 Heroes:
-- Any card on your grid can be promoted to a Hero for 1 × its
-  unit cost. No limit on how many.
-- Promotion gives +50% HP, +50% to all damage and healing it
-  deals (abilities included) and +2 armour. Heroes are drawn 30%
+- Any card on your grid can be promoted to a Hero for 0.5 × its
+  unit cost. No limit on how many. [Phase 1.5; was 1 ×]
+- Promotion gives +100% HP, +100% to all damage and healing it
+  deals (abilities included) and +3 armour. [Phase 1.5; was
+  +50% / +50% / +2] Heroes are drawn 30%
   bigger with a gold outline and get a generated name from
   race-themed word lists (e.g. "Rivetjack the Unbent").
 - Promoting a pack card merges the pack into one hero body with
   the pack's combined HP and damage, before the hero bonus.
 - A hero is unique and never spawns a copy. If it's alive when a
-  wave spawns, it stays where it is and heals 25% of max HP. If
+  wave spawns, it stays where it is and heals 50% of max HP
+  [Phase 1.5; was 25%]. If
   it died, it respawns on its grid spot with the wave.
 - At promotion it keeps its type's current upgrade levels, then
   gets its own four upgrade tracks with no caps. Its prices

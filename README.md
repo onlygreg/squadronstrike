@@ -34,8 +34,8 @@ On iPhone, open it in Safari and use Share → Add to Home Screen for full-scree
    Splash still hits them. Lamp Snuffer switches off enemy detectors near it.
 7. **Resonance:** field 2 / 4 / 6 *different* unit types of a race for its bonuses I / II / III.
    **Triad:** 2+ types of every race gives everything +8% damage and HP.
-8. **Heroes:** promote any placed card (costs its price again). A hero is one unique, stronger body
-   with its own upgrade tracks. It heals 25% each wave while alive and respawns if it dies.
+8. **Heroes:** promote any placed card (costs half its price). A hero is one unique body with double HP and damage
+   and +3 armour, with its own upgrade tracks. It heals 50% each wave while alive and respawns if it dies.
 9. **Beacon:** the gold circle at mid-field. Hold more units inside it for 4 s to earn +20 gold per wave.
 
 Top-right: mute and menu. Bottom bar: pause and 1×/2×/4× speed.

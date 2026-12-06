@@ -2,7 +2,7 @@ import { BASTION, ECON, GRID_COLS, GRID_ROWS, TICK_HZ } from '../data/balance';
 import { RACE_IDS } from '../data/races';
 import { PHASE1_UNITS, UNIT_BY_ID } from '../data/units';
 import type { RaceId, UnitDef } from '../data/types';
-import { investCost, type Track } from '../sim/economy';
+import { investCost, promoteCost, type Track } from '../sim/economy';
 import { footprint } from '../sim/grid';
 import { Rng } from '../sim/rng';
 import type { Sim } from '../sim/world';
@@ -141,20 +141,31 @@ export class Bot {
       if (s.gold >= investCost(s.investCount) + 120) sim.invest(this.side);
     }
 
-    // champion: promote 2-3 most expensive cards
-    if (this.personality === 'Champion' && wave >= 4) {
+    // champion: promote 2-3 of its best cards early; spend up to 25% of gold on their cheap early hero levels
+    if (this.personality === 'Champion' && wave >= 3) {
       const heroes = s.cards.filter((c) => c.hero).length;
-      const want = wave >= 10 ? 3 : 2;
+      const want = wave >= 9 ? 3 : 2;
       if (heroes < want) {
-        const cand = s.cards.filter((c) => !c.hero).sort((a, b) => UNIT_BY_ID[b.typeId].cost - UNIT_BY_ID[a.typeId].cost || a.id - b.id)[0];
-        if (cand && s.gold >= UNIT_BY_ID[cand.typeId].cost) sim.promote(this.side, cand.id);
+        const cand = s.cards
+          .filter((c) => !c.hero)
+          .sort((a, b) => UNIT_BY_ID[b.typeId].tier - UNIT_BY_ID[a.typeId].tier || (ROLE[a.typeId] === 'tank' ? -1 : 0) - (ROLE[b.typeId] === 'tank' ? -1 : 0) || UNIT_BY_ID[b.typeId].cost - UNIT_BY_ID[a.typeId].cost || a.id - b.id)[0];
+        if (cand && s.gold >= promoteCost(UNIT_BY_ID[cand.typeId])) sim.promote(this.side, cand.id);
       }
-      for (const c of s.cards) {
-        if (!c.hero) continue;
-        for (const tr of ['atk', 'hp', 'arm', 'spd'] as Track[]) {
-          const p = sim.heroPrice(this.side, c.id, tr);
-          if (s.gold * 0.5 >= p) sim.buyHeroUpgrade(this.side, c.id, tr);
+      let budget = s.gold * 0.25;
+      for (let i = 0; i < 30; i++) {
+        let best: { id: number; tr: Track; p: number } | null = null;
+        for (const c of s.cards) {
+          if (!c.hero) continue;
+          for (const tr of ['atk', 'hp', 'arm', 'spd'] as Track[]) {
+            const p = sim.heroPrice(this.side, c.id, tr) * (tr === 'spd' ? 1.3 : 1);
+            if (!best || p < best.p) best = { id: c.id, tr, p };
+          }
         }
+        if (!best) break;
+        const price = sim.heroPrice(this.side, best.id, best.tr);
+        if (price > budget || price > s.gold || price > UNIT_BY_ID[s.cards.find((c) => c.id === best!.id)!.typeId].cost * 0.3) break; // only the cheap early levels
+        sim.buyHeroUpgrade(this.side, best.id, best.tr);
+        budget -= price;
       }
     }
 
@@ -186,7 +197,7 @@ export class Bot {
     }
 
     // buy cards (save up for the next tech tier when it is close)
-    let keep = this.personality === 'Champion' && wave >= 6 ? s.gold * 0.25 : 0;
+    let keep = 0;
     const nt = sim.techAvailable(this.side);
     if (nt && !losing) {
       // save over the two waves before the tech is due
@@ -204,7 +215,6 @@ export class Bot {
       const owned = this.ownedCounts();
       const avail = PHASE1_UNITS.filter((d) => d.tier <= s.tech && d.cost <= budget && d.cost <= s.gold);
       if (!avail.length) break;
-      if (this.personality === 'Champion' && s.cards.length >= 8 + wave / 2) break;
       let best: UnitDef | null = null;
       let bs = -1;
       for (const d of avail) {

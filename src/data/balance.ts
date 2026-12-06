@@ -88,11 +88,11 @@ export const UPGRADE = {
 };
 
 export const HERO = {
-  costMult: 1,
-  hpMult: 1.5,
-  dmgMult: 1.5,
-  armour: 2,
-  waveHeal: 0.25,
+  costMult: 0.5, // Phase 1.5 (was 1)
+  hpMult: 2, // +100% (was +50%)
+  dmgMult: 2, // +100% damage and healing (was +50%)
+  armour: 3, // (was 2)
+  waveHeal: 0.5, // (was 0.25)
   trackDiscount: 0.5, // atk, spd, hp at half type price; armour full
   drawScale: 1.3,
 };

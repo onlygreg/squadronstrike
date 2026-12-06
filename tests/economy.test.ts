@@ -113,6 +113,13 @@ describe('upgrades', () => {
 });
 
 describe('heroes', () => {
+  it('promotion costs 0.5x the unit cost', () => {
+    const sim = new Sim({ seed: 1, manualWaves: true });
+    const c = sim.placeCard(0, 'rivetjack', 0, 1).card!;
+    const g = sim.sides[0].gold;
+    sim.promote(0, c.id);
+    expect(g - sim.sides[0].gold).toBe(35);
+  });
   it('a living hero stays put and heals 25%; a dead hero respawns; never spawns copies', () => {
     const sim = newSim();
     const c = sim.placeCard(0, 'rivetjack', 3, 1).card!;
@@ -121,14 +128,14 @@ describe('heroes', () => {
     const heroes = () => sim.units.filter((u) => u.isHero && u.alive);
     expect(heroes().length).toBe(1);
     const h = heroes()[0];
-    expect(h.maxHp).toBeCloseTo(UNIT_BY_ID.rivetjack.hp * 1.5);
-    expect(h.armour).toBe(1 + 1 + 2);
+    expect(h.maxHp).toBeCloseTo(UNIT_BY_ID.rivetjack.hp * 2); // +100%
+    expect(h.armour).toBe(1 + 1 + 3); // heavy + Riveted + hero
     h.y = 20;
     h.hp = 100;
     sim.spawnWave();
     expect(heroes().length).toBe(1);
     expect(h.y).toBe(20);
-    expect(h.hp).toBeCloseTo(100 + UNIT_BY_ID.rivetjack.hp * 1.5 * 0.25);
+    expect(h.hp).toBeCloseTo(100 + UNIT_BY_ID.rivetjack.hp * 2 * 0.5); // heals 50%
     h.hp = 0;
     h.alive = false;
     h.killedBySide = 1;
@@ -145,8 +152,8 @@ describe('heroes', () => {
     sim.spawnWave();
     const ms = sim.units.filter((u) => u.def.id === 'mossling');
     expect(ms.length).toBe(1);
-    expect(ms[0].maxHp).toBeCloseTo(UNIT_BY_ID.mossling.hp * 3 * 1.5);
-    expect(ms[0].dmgMult).toBeCloseTo(3 * 1.5);
+    expect(ms[0].maxHp).toBeCloseTo(UNIT_BY_ID.mossling.hp * 3 * 2);
+    expect(ms[0].dmgMult).toBeCloseTo(3 * 2);
   });
   it('inherits type levels; own tracks priced from them (half, Armour full); later type upgrades do not apply', () => {
     const sim = newSim();
@@ -168,7 +175,7 @@ describe('heroes', () => {
     expect(h.dmgMult).toBeGreaterThan(before);
   });
   it('bounty for a hero is 8% of unit cost + promotion, ignoring upgrades; selling refunds 70% of both', () => {
-    expect(bounty(UNIT_BY_ID.anvil, true)).toBeCloseTo(0.08 * 1040);
+    expect(bounty(UNIT_BY_ID.anvil, true)).toBeCloseTo(0.08 * (520 + 260)); // cost + promotion (0.5x)
     expect(bounty(UNIT_BY_ID.mossling, false)).toBeCloseTo((0.08 * 60) / 3);
     const sim = new Sim({ seed: 1, manualWaves: true });
     sim.sides[0].gold = 1000;
@@ -179,7 +186,7 @@ describe('heroes', () => {
     const g0 = sim.sides[0].gold;
     const h = sim.units.find((u) => u.isHero)!;
     sim.sellCard(0, c.id);
-    expect(sim.sides[0].gold - g0).toBe(Math.floor(140 * 0.7));
+    expect(sim.sides[0].gold - g0).toBe(Math.floor((70 + 35) * 0.7));
     expect(h.alive).toBe(false);
     expect(sim.sides[0].cards.length).toBe(0);
   });

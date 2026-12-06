@@ -473,6 +473,16 @@ Moonlit Watcher: T3, 470 · flying · Ethereal
   and explosions, Arcane = glowing orbs and beams. Hit flashes,
   death bursts, light screen shake (toggle). Bake glow into
   pre-rendered textures: no per-sprite shaders or post-FX.
+- [Reskin, Greg's pick "C"] The battle is drawn side-on like a
+  classic lane war game: your fort on the left, the enemy's on the
+  right, the lane running across the screen. The field's 8 columns
+  become depth on a dirt road (column 1 at the back). Chunky
+  cartoon units drawn in code (big heads, thick outlines, team
+  scarves: blue = you, red = enemy) with walk bob, attack lunge,
+  hit flash and a tumble on death; flyers float above the army.
+  Sky, clouds and parallax hills behind. The camera follows the
+  fight, drag sideways to pan, pinch to zoom. Rules, waves and the
+  formation grid are unchanged.
 - Small procedural sound effects with Web Audio; mute button.
 - [Phase 1.5] FPS counter, off by default, switched on in the
   main-menu settings (saved): frames per second and the worst

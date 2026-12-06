@@ -1076,6 +1076,7 @@ export class Sim {
       ev.dtype = a.type;
       ev.typeId = u.def.id;
       ev.fast = fast;
+      ev.id = u.id;
       return;
     }
     const ev = this.pushEvent('shot', u.side, u.x, u.y);

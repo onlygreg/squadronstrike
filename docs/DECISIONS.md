@@ -188,3 +188,16 @@ Shadow stays a little under 45%: its Gloam-only armies struggle against Fortress
 overlay at the top centre showing fps and the worst frame time per half second (orange under 50 fps). It runs its own
 requestAnimationFrame loop only while switched on, so it costs nothing when off. Checked in headless Chromium: 60 fps on
 the menu and in a match, and the setting survives a reload.
+
+## Reskin: side-view lane (Greg chose option C of docs/REWORK_PROPOSAL.md)
+
+Greg wanted the look and feel of classic lane war games while keeping the auto-spawn tug of war. Only the battle view
+changed; the sim, rules, balance and formation grid are untouched (one sim line added: Bastion attacks now carry the
+attacker id so the renderer can animate the lunge; no gameplay effect, tests and determinism unchanged).
+- Projection: sim y (lane) → screen x, sim x (8 columns) → depth on the road, 16 px per column; units sorted by depth.
+- Art: `src/render/sideArt.ts`, all drawn in code: race bodies (Cog helmets and boxy torsos, Bloom leafy blobs, Gloam
+  hooded floaters), role weapons, special shapes for flyers and big units, team scarf colour, gold crown for heroes.
+  Units are drawn 1.5× larger than their footprint so they read on a phone. Shop and grid icons use the same art.
+- Detector rings are no longer drawn on the battlefield (they cluttered the side view); the Battle Lab overlay still
+  shows them.
+- Not done: no landscape layout (the formation sheet is still portrait-first).

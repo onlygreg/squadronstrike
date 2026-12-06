@@ -14,7 +14,7 @@ Resonance thresholds (different unit types on the grid): 2 / 4 / 6.
 
 | Unit | Phase | Tier | Cost | Move | Body | Attack | HP | Ability | Tags |
 |---|---|---|---|---|---|---|---|---|---|
-| Rivetjack | **1** | T1 | 70 | ground | heavy | blast melee, G · 10 / 1.2 s | 230 | Brace: takes 25% less damage for its first 4 s of combat. |  |
+| Rivetjack | **1** | T1 | 70 | ground | heavy | blast melee, G · 10 / 1.2 s | 185 | Brace: takes 25% less damage for its first 4 s of combat. |  |
 | Ticker Rifle | **1** | T1 | 65 | ground | heavy | pierce 4, G+A · 8 / 1 s | 125 | Wind-Up: every 4th shot deals double damage. | antiair |
 | Scrap Hound | 2 | T1 | 55 | ground | light | pierce melee, G · 7 / 0.7 s | 120 | Latch: hits slow the target's movement and attacks 20% for 2 s. |  |
 | Searchlight Gyro | **1** | T1 | 80 | flying | heavy | pierce 3, G+A · 5 / 1 s | 140 | Detector (radius 4). Enemies in its light take +10% damage. | flying, detector, antiair |
@@ -40,8 +40,8 @@ Resonance thresholds (different unit types on the grid): 2 / 4 / 6.
 
 | Unit | Phase | Tier | Cost | Move | Body | Attack | HP | Ability | Tags |
 |---|---|---|---|---|---|---|---|---|---|
-| Mossling | **1** | T1 | 60 (pack 3) | ground | light | pierce melee, G · 5 / 0.9 s | 50 each | Pack of 3. | pack |
-| Thornspitter | **1** | T1 | 65 | ground | light | pierce 4, G+A · 8 / 1 s | 120 | Barbs: hits add a 2 dmg/s bleed for 3 s (stacks 3x). | antiair |
+| Mossling | **1** | T1 | 60 (pack 3) | ground | light | pierce melee, G · 5 / 0.9 s | 55 each | Pack of 3. | pack |
+| Thornspitter | **1** | T1 | 65 | ground | light | pierce 4, G+A · 8 / 1 s | 140 | Barbs: hits add a 2 dmg/s bleed for 3 s (stacks 3x). | antiair |
 | Puffcap | 2 | T1 | 75 | flying | light | none | 160 | Detector (radius 4). Bursts on death: enemies within 2 cells slowed 30% for 3 s. | flying, detector, support |
 | Snapjaw Trap | 2 | T1 | 70 | ground | light | pierce melee, G · 14 / 1.2 s | 150 | Camouflage: cloaked until its first bite each wave; that bite deals triple damage. |  |
 | Sap Tender | **1** | T1 | 70 | ground | light | none | 140 | Heals the most damaged Light ally within 3 cells, 10 HP/s. | support |
@@ -50,7 +50,7 @@ Resonance thresholds (different unit types on the grid): 2 / 4 / 6.
 | Sporelobber | **1** | T2 | 220 | ground | light | arcane 7 (min 2), splash 1.2, G · 60 / 2.5 s | 300 | Pods leave a 3 s spore cloud (6 dmg/s) that reveals cloaked enemies inside. | splash |
 | Vine Lasher | 2 | T2 | 180 | ground | light | pierce 3, G · 20 / 0.8 s | 400 | Snare: every 6 s, roots the farthest enemy ground unit within 4 cells for 2 s. |  |
 | Drift Jelly | 2 | T2 | 170 | flying | light | arcane 3, splash 0.8, A · 25 / 1.2 s | 330 | Tendrils: slows air units hit by 25% for 2 s. | flying, antiair, splash |
-| Truffle Hound | **1** | T2 | 160 | ground | light | pierce melee, G · 17 / 0.8 s | 390 | Detector (radius 5). Pounce: every 6 s, leaps up to 3 cells onto a cloaked enemy it reveals. | detector |
+| Truffle Hound | **1** | T2 | 160 | ground | light | pierce melee, G · 17 / 0.8 s | 430 | Detector (radius 5). Pounce: every 6 s, leaps up to 3 cells onto a cloaked enemy it reveals. | detector |
 | Grovemother | 2 | T3 | 560 | ground | heavy | blast melee, G · 60 / 1.5 s | 2000 | Offshoots: every 6 s, sprouts 2 Mosslings beside her (max 6). |  |
 | Canopy Whale | **1** | T3 | 620 | flying | heavy | arcane 2, pulse, G+A · 50 / 3 s | 2200 | Arcane pulse (radius 2 around itself). Spore Rain: each pulse also heals allies within 2 cells for 40. | flying, antiair, splash |
 | Corpse Bloom | 2 | T3 | 500 | ground | light | pierce 1.5, G · 45 / 1.2 s | 1400 | Cloaked until its first attack each wave. Devour: every 6 s, instantly kills a non-T3 ground enemy within 1.5 cells under 30% HP (otherwise deals 120). |  |
@@ -69,9 +69,9 @@ Resonance thresholds (different unit types on the grid): 2 / 4 / 6.
 | Masquer | 2 | T1 | 70 | ground | ethereal | arcane melee, G · 13 / 1 s | 170 | Riposte: 25% chance to strike back instantly when hit in melee. | cloaked |
 | Lantern Bearer | **1** | T1 | 80 | ground | ethereal | arcane 3.5, G+A · 9 / 1 s | 130 | Detector (radius 3). | cloaked, detector, antiair |
 | Marionette | 2 | T1 | 60 (pack 3) | ground | ethereal | pierce melee, G · 5 / 0.9 s | 45 each | Pack of 3. Cut Strings: when one dies, Marionettes within 2 cells get +10% damage for the wave (max +50%). | cloaked, pack |
-| Ashmoth | **1** | T1 | 70 (pack 2) | flying | ethereal | arcane 2, G+A · 6 / 1 s | 55 each | Pack of 2. Drawn to Light: targets enemy detectors first if any are within 6 cells. | flying, cloaked, antiair, pack |
+| Ashmoth | **1** | T1 | 70 (pack 2) | flying | ethereal | arcane 2, G+A · 7 / 1 s | 62 each | Pack of 2. Drawn to Light: targets enemy detectors first if any are within 6 cells. | flying, cloaked, antiair, pack |
 | Candle Keeper | 2 | T1 | 70 | ground | ethereal | none | 130 | Mends the most damaged Ethereal ally within 3 cells, 10 HP/s. | cloaked, support |
-| Hushblade | **1** | T1 | 85 | ground | ethereal | pierce melee, G · 11 / 1.1 s | 100 | Permanently cloaked. Backstab: double damage vs targets already fighting another unit. | cloaked |
+| Hushblade | **1** | T1 | 85 | ground | ethereal | pierce melee, G · 13 / 1.1 s | 125 | Permanently cloaked. Backstab: double damage vs targets already fighting another unit. | cloaked |
 | Mirrorguard | 2 | T2 | 210 | ground | heavy | pierce melee, G · 24 / 1.1 s | 680 | Mirror Plate: reflects 25% of ranged damage taken back at the shooter. | cloaked |
 | Bellringer | 2 | T2 | 190 | ground | ethereal | arcane 3, G+A · 10 / 1 s | 420 | Dread Toll: every 6 s, enemies within 3 cells flee 1.5 cells and can't attack for 1.5 s. | cloaked, antiair |
 | Duskwing Harrier | **1** | T2 | 200 | flying | ethereal | arcane 3, G+A · 25 / 1 s | 380 | Hunter's Mark: its target takes +20% damage from everything for 4 s. | flying, cloaked, antiair |

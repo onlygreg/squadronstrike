@@ -77,3 +77,32 @@ Judgement calls made while building Phase 1, so they can be reviewed instead of 
 - Battle Lab: both grids editable ("Switch side"), unlimited gold, free upgrades (+1, all +10, all +50), set tech per side, pause/step/+1 s, 1×/2×/4×, overlays (ranges, search boxes, detection), damage meter, reset battle, run 20 seeds headless (fixed grids, no bots, wave cap 40).
 - **Spawn jitter.** Each spawned body gets a seeded ±0.04-cell offset. Without it the only random thing in a lab battle is Seedfall, so "run 20 seeds" would return the same result 20 times.
 - **Gold display** drops the "g" once a suffix appears (2.5k, not "2.5kg").
+
+## Balance pass (M6)
+
+`tools/balance-sim.ts --fast` runs 120 Normal bot-vs-bot matches (all personality pairings) and 11 scripted
+matchups × 10 seeds on 4 worker threads in ~30 s. I ran it 4 times (baseline + 3 tuning rounds). Changes, all within ±30%:
+
+| Number | Brief | Now | Why |
+|---|---|---|---|
+| Bastion HP | 6000 | 7800 (+30%) | matches far too short |
+| Bastion turret damage | 30 | 39 (+30%) | same |
+| Bastion turret interval | 1.0 s | 0.8 s (−20%) | same |
+| Rivetjack HP | 230 | 185 (−20%) | Cog dominated (68% race win rate) |
+| Mossling HP | 50 | 55 (+10%) | Bloom weak |
+| Thornspitter HP | 120 | 140 (+17%) | Bloom weak |
+| Truffle Hound HP | 390 | 430 (+10%) | Bloom weak |
+| Hushblade HP / damage | 100 / 11 | 125 / 13 (+25% / +18%) | Gloam weak, Hushblade 30% win rate |
+| Ashmoth HP / damage | 55 / 6 | 62 / 7 (+13% / +17%) | Gloam weak |
+
+Bot changes: saves for the next tech tier once half the price is banked (T2/T3 were almost never fielded);
+Champion keeps less gold in reserve.
+
+Fixed along the way: attacks on Bastions ran at double speed (a cooldown was decremented twice), and deaths caused
+between ticks skipped death effects.
+
+**Not reached** (see BALANCE_REPORT.md): median match ~3.8 min (target 6–9); race win rates Cog 58 / Gloam 43 / Bloom 35
+(target 45–55); Champion and Shadow personalities lose most games; T2/T3 pick rates are low because most games end
+before wave 10. The structural cause is snowballing: once one side wins a mid-field clash, its survivors join the next
+wave and the Bastion falls within ~1–2 min of the first hit. Bigger levers than ±30% on numbers are suggested in the
+Phase 1 report.

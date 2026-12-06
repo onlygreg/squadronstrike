@@ -52,10 +52,10 @@ export const ECON = {
 };
 
 export const BASTION = {
-  hp: 6000,
+  hp: 7800, // brief 6000, +30% (balance sim)
   armour: 1,
-  turretDamage: 30,
-  turretInterval: 1,
+  turretDamage: 39, // brief 30, +30%
+  turretInterval: 0.8, // brief 1.0, -20%
   turretRange: 5,
   detect: 4,
   airOnlyMult: 0.5,

@@ -19,7 +19,7 @@ function u(
 
 export const UNITS: UnitDef[] = [
   // ───────── COGWRIGHT GUILD ─────────
-  u('rivetjack', 'Rivetjack', 'cog', 1, 70, false, 'heavy', atk('blast', M, 'G', 10, 1.2), 230,
+  u('rivetjack', 'Rivetjack', 'cog', 1, 70, false, 'heavy', atk('blast', M, 'G', 10, 1.2), 185,
     'Brace: takes 25% less damage for its first 4 s of combat.', 1,
     { abilities: [{ kind: 'brace', duration: 4, reduction: 0.25 }] }),
   u('ticker', 'Ticker Rifle', 'cog', 1, 65, false, 'heavy', atk('pierce', 4, 'GA', 8, 1.0), 125,
@@ -58,9 +58,9 @@ export const UNITS: UnitDef[] = [
     { detector: 5 }),
 
   // ───────── THE VERDANT BLOOM ─────────
-  u('mossling', 'Mossling', 'bloom', 1, 60, false, 'light', atk('pierce', M, 'G', 5, 0.9), 50,
+  u('mossling', 'Mossling', 'bloom', 1, 60, false, 'light', atk('pierce', M, 'G', 5, 0.9), 55,
     'Pack of 3.', 1, { pack: 3, abilities: [] }),
-  u('thornspitter', 'Thornspitter', 'bloom', 1, 65, false, 'light', atk('pierce', 4, 'GA', 8, 1.0), 120,
+  u('thornspitter', 'Thornspitter', 'bloom', 1, 65, false, 'light', atk('pierce', 4, 'GA', 8, 1.0), 140,
     'Barbs: hits add a 2 dmg/s bleed for 3 s (stacks 3x).', 1,
     { abilities: [{ kind: 'bleed', dps: 2, duration: 3, maxStacks: 3 }] }),
   u('puffcap', 'Puffcap', 'bloom', 1, 75, true, 'light', null, 160,
@@ -81,7 +81,7 @@ export const UNITS: UnitDef[] = [
     'Snare: every 6 s, roots the farthest enemy ground unit within 4 cells for 2 s.', 2),
   u('driftJelly', 'Drift Jelly', 'bloom', 2, 170, true, 'light', atk('arcane', 3, 'A', 25, 1.2, { splash: 0.8 }), 330,
     'Tendrils: slows air units hit by 25% for 2 s.', 2),
-  u('truffleHound', 'Truffle Hound', 'bloom', 2, 160, false, 'light', atk('pierce', M, 'G', 17, 0.8), 390,
+  u('truffleHound', 'Truffle Hound', 'bloom', 2, 160, false, 'light', atk('pierce', M, 'G', 17, 0.8), 430,
     'Detector (radius 5). Pounce: every 6 s, leaps up to 3 cells onto a cloaked enemy it reveals.', 1,
     { detector: 5, abilities: [{ kind: 'pounce', every: 6, leap: 3 }] }),
   u('grovemother', 'Grovemother', 'bloom', 3, 560, false, 'heavy', atk('blast', M, 'G', 60, 1.5), 2000,
@@ -101,12 +101,12 @@ export const UNITS: UnitDef[] = [
     'Detector (radius 3).', 1, { detector: 3, abilities: [] }),
   u('marionette', 'Marionette', 'gloam', 1, 60, false, 'ethereal', atk('pierce', M, 'G', 5, 0.9), 45,
     'Pack of 3. Cut Strings: when one dies, Marionettes within 2 cells get +10% damage for the wave (max +50%).', 2, { pack: 3 }),
-  u('ashmoth', 'Ashmoth', 'gloam', 1, 70, true, 'ethereal', atk('arcane', 2, 'GA', 6, 1.0), 55,
+  u('ashmoth', 'Ashmoth', 'gloam', 1, 70, true, 'ethereal', atk('arcane', 2, 'GA', 7, 1.0), 62,
     'Pack of 2. Drawn to Light: targets enemy detectors first if any are within 6 cells.', 1,
     { pack: 2, abilities: [{ kind: 'drawnToLight', radius: 6 }] }),
   u('candleKeeper', 'Candle Keeper', 'gloam', 1, 70, false, 'ethereal', null, 130,
     'Mends the most damaged Ethereal ally within 3 cells, 10 HP/s.', 2),
-  u('hushblade', 'Hushblade', 'gloam', 1, 85, false, 'ethereal', atk('pierce', M, 'G', 11, 1.1), 100,
+  u('hushblade', 'Hushblade', 'gloam', 1, 85, false, 'ethereal', atk('pierce', M, 'G', 13, 1.1), 125,
     'Permanently cloaked. Backstab: double damage vs targets already fighting another unit.', 1,
     { permCloak: true, abilities: [{ kind: 'backstab', mult: 2 }] }),
   u('mirrorguard', 'Mirrorguard', 'gloam', 2, 210, false, 'heavy', atk('pierce', M, 'G', 24, 1.1), 680,

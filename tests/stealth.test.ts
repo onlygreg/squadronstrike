@@ -1,3 +1,4 @@
+import { UNIT_BY_ID } from '../src/data/units';
 import { describe, expect, it } from 'vitest';
 import { newSim, run } from './helpers';
 
@@ -95,10 +96,11 @@ describe('Gloam Ambush', () => {
     const t = sim.spawnAt(1, 'testDummy', 4, 20.75);
     run(sim, 0.05);
     expect(hb.cloaked).toBe(true);
-    expect(t.maxHp - t.hp).toBeCloseTo(11 * 1.5 * 1.5);
+    const dmg = UNIT_BY_ID.hushblade.attack!.damage;
+    expect(t.maxHp - t.hp).toBeCloseTo(dmg * 1.5 * 1.5);
     run(sim, 1.1);
     expect(hb.cloaked).toBe(true);
-    expect(t.maxHp - t.hp).toBeCloseTo(11 * 1.5 * 2.5);
+    expect(t.maxHp - t.hp).toBeCloseTo(dmg * 1.5 * 2.5);
   });
   it('Nightfall (III) doubles the strike and stuns', () => {
     const sim = newSim();

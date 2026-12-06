@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAMAGE_TABLE } from '../src/data/balance';
+import { BASTION, DAMAGE_TABLE } from '../src/data/balance';
 import { T_BASTION } from '../src/sim/unit';
 import { newSim, run } from './helpers';
 
@@ -107,7 +107,7 @@ describe('air and ground', () => {
     const u = sim.spawnAt(0, 'testFlak', 4, 41.5);
     run(sim, 1.05);
     expect(u.targetId).toBe(T_BASTION);
-    const dealt = 6000 - sim.sides[1].bastionHp;
+    const dealt = BASTION.hp - sim.sides[1].bastionHp;
     expect(dealt).toBeCloseTo(2 * (20 * 0.75 - 1) * 0.5, 5); // 2 hits in 1.05 s
   });
   it('air-only units with no air target leash behind allies, stop when they stop, then march on', () => {

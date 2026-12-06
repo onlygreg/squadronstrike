@@ -1,3 +1,4 @@
+import { BASTION } from '../src/data/balance';
 import { describe, expect, it } from 'vitest';
 import { Bot } from '../src/ai/bot';
 import { UNIT_BY_ID } from '../src/data/units';
@@ -80,8 +81,9 @@ describe('upgrades', () => {
     const t = sim.spawnAt(0, 'rivetjack', 4, 10);
     t.hp = 100;
     sim.buyUpgrade(0, 'rivetjack', 'hp', 1);
-    expect(t.maxHp).toBeCloseTo(253);
-    expect(t.hp).toBeCloseTo(123);
+    const base = UNIT_BY_ID.rivetjack.hp;
+    expect(t.maxHp).toBeCloseTo(base * 1.1);
+    expect(t.hp).toBeCloseTo(100 + base * 0.1);
   });
   it('survive level 50+ in every track: several attacks per tick, big numbers', () => {
     const sim = newSim();
@@ -119,14 +121,14 @@ describe('heroes', () => {
     const heroes = () => sim.units.filter((u) => u.isHero && u.alive);
     expect(heroes().length).toBe(1);
     const h = heroes()[0];
-    expect(h.maxHp).toBeCloseTo(230 * 1.5);
+    expect(h.maxHp).toBeCloseTo(UNIT_BY_ID.rivetjack.hp * 1.5);
     expect(h.armour).toBe(1 + 1 + 2);
     h.y = 20;
     h.hp = 100;
     sim.spawnWave();
     expect(heroes().length).toBe(1);
     expect(h.y).toBe(20);
-    expect(h.hp).toBeCloseTo(100 + 345 * 0.25);
+    expect(h.hp).toBeCloseTo(100 + UNIT_BY_ID.rivetjack.hp * 1.5 * 0.25);
     h.hp = 0;
     h.alive = false;
     h.killedBySide = 1;
@@ -143,7 +145,7 @@ describe('heroes', () => {
     sim.spawnWave();
     const ms = sim.units.filter((u) => u.def.id === 'mossling');
     expect(ms.length).toBe(1);
-    expect(ms[0].maxHp).toBeCloseTo(150 * 1.5);
+    expect(ms[0].maxHp).toBeCloseTo(UNIT_BY_ID.mossling.hp * 3 * 1.5);
     expect(ms[0].dmgMult).toBeCloseTo(3 * 1.5);
   });
   it('inherits type levels; own tracks priced from them (half, Armour full); later type upgrades do not apply', () => {
@@ -225,7 +227,7 @@ describe('economy', () => {
     sim.wave = 19;
     sim.spawnAt(0, 'rivetjack', 4, 41.5);
     sim.step();
-    const dealt = 6000 - sim.sides[1].bastionHp;
+    const dealt = BASTION.hp - sim.sides[1].bastionHp;
     expect(dealt).toBeCloseTo((10 * 1.5 - 1) * 1.15 ** 2);
   });
 });

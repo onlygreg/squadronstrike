@@ -34,6 +34,10 @@ export interface SideStats {
   goldEarned: number;
   kills: number;
   spawned: Record<string, number>;
+  bodies: Record<string, number>;
+  deaths: Record<string, number>;
+  /** Gold spent on cards, promotions and upgrades, per unit type. */
+  invested: Record<string, number>;
 }
 
 export interface SideState {
@@ -145,7 +149,7 @@ export class Sim {
       side, gold: ECON.startGold, investCount: 0, tech: this.lab ? 3 : 1, cards: [], upgrades: {},
       bastionHp: BASTION.hp, turretCd: 0, resonance: { cog: 0, bloom: 0, gloam: 0 }, triad: false,
       lastSpawn: [], skipped: [], incomeMult,
-      stats: { damage: {}, goldEarned: 0, kills: 0, spawned: {} },
+      stats: { damage: {}, goldEarned: 0, kills: 0, spawned: {}, bodies: {}, deaths: {}, invested: {} },
     };
   }
 
@@ -161,6 +165,11 @@ export class Sim {
   levelsOf(side: 0 | 1, typeId: string): Levels {
     const s = this.sides[side];
     return (s.upgrades[typeId] ??= zeroLevels());
+  }
+
+  private invest_(side: 0 | 1, typeId: string, cost: number): void {
+    const inv = this.sides[side].stats.invested;
+    inv[typeId] = (inv[typeId] ?? 0) + cost;
   }
 
   private pay(side: 0 | 1, cost: number): boolean {
@@ -186,6 +195,7 @@ export class Sim {
     if (why) return { ok: false, reason: why };
     if (def.tier > this.sides[side].tech) return { ok: false, reason: `needs Tier ${def.tier === 2 ? 'II' : 'III'}` };
     if (!this.pay(side, def.cost)) return { ok: false, reason: 'not enough gold' };
+    this.invest_(side, typeId, def.cost);
     const card: Card = { id: this.nextCardId++, typeId, col, row, hero: null };
     this.sides[side].cards.push(card);
     return { ok: true, card };
@@ -226,7 +236,9 @@ export class Sim {
 
   buyUpgrade(side: 0 | 1, typeId: string, track: Track, levels = 1): CmdResult {
     for (let i = 0; i < levels; i++) {
-      if (!this.pay(side, this.upgradePrice(side, typeId, track))) return { ok: i > 0, reason: 'not enough gold' };
+      const p = this.upgradePrice(side, typeId, track);
+      if (!this.pay(side, p)) return { ok: i > 0, reason: 'not enough gold' };
+      this.invest_(side, typeId, p);
       this.levelsOf(side, typeId)[track]++;
     }
     for (const u of this.units) if (u.alive && u.side === side && u.def.id === typeId && !u.isHero) this.refreshStats(u);
@@ -243,7 +255,9 @@ export class Sim {
     const card = this.sides[side].cards.find((c) => c.id === cardId);
     if (!card || !card.hero) return { ok: false, reason: 'not a hero' };
     for (let i = 0; i < levels; i++) {
-      if (!this.pay(side, this.heroPrice(side, cardId, track))) return { ok: i > 0, reason: 'not enough gold' };
+      const p = this.heroPrice(side, cardId, track);
+      if (!this.pay(side, p)) return { ok: i > 0, reason: 'not enough gold' };
+      this.invest_(side, card.typeId, p);
       card.hero.levels[track]++;
     }
     const u = this.byId.get(card.hero.unitId);
@@ -258,6 +272,7 @@ export class Sim {
     const def = UNIT_BY_ID[card.typeId];
     const cost = promoteCost(def);
     if (!this.pay(side, cost)) return { ok: false, reason: 'not enough gold' };
+    this.invest_(side, card.typeId, cost);
     const words = RACES[def.race].heroWords;
     const name = `${this.rng.pick(words.first)} ${this.rng.pick(words.title)}`;
     card.hero = { name, levels: { ...this.levelsOf(side, card.typeId) }, unitId: -1, promoCost: cost };
@@ -355,6 +370,8 @@ export class Sim {
     if (st) u.abilityCd = st.every * TICK_HZ * 0.5;
     this.units.push(u);
     this.byId.set(u.id, u);
+    const stats = this.sides[side].stats;
+    stats.bodies[def.id] = (stats.bodies[def.id] ?? 0) + 1;
     return u;
   }
 
@@ -680,7 +697,9 @@ export class Sim {
   }
 
   /** Finds the best target in the search box (nearest; ties by id). Artillery prefers targets within its band. */
-  private findTarget(u: Unit): { t: Unit | null; hold: boolean } {
+  private ftHold = false;
+  private findTarget(u: Unit): Unit | null {
+    this.ftHold = false;
     const a = u.def.attack!;
     const dtl = ability(u.def, 'drawnToLight');
     if (dtl) {
@@ -697,7 +716,7 @@ export class Sim {
           best = t;
         }
       }
-      if (best) return { t: best, hold: false };
+      if (best) return best;
     }
     const fwdMax = Math.max(a.range + SEARCH.fwdExtra, SEARCH.fwdMin);
     const backMax = Math.max(a.range, SEARCH.backMin);
@@ -728,11 +747,13 @@ export class Sim {
       }
     }
     if (minR > 0) {
-      if (bandBest) return { t: bandBest, hold: false };
-      if (tooClose) return { t: null, hold: true };
-      return { t: best, hold: false };
+      if (bandBest) return bandBest;
+      if (tooClose) {
+        this.ftHold = true;
+        return null;
+      }
     }
-    return { t: best, hold: false };
+    return best;
   }
 
   // ───────────────────────────── per-unit logic ─────────────────────────────
@@ -774,9 +795,8 @@ export class Sim {
       if (!inBand || --u.retargetIn <= 0) t = null;
     }
     if (!t) {
-      const r = this.findTarget(u);
-      t = r.t;
-      hold = r.hold;
+      t = this.findTarget(u);
+      hold = this.ftHold;
       u.retargetIn = 10;
     }
     u.target = t;
@@ -1433,6 +1453,7 @@ export class Sim {
         if (card?.hero && card.hero.unitId === u.id) card.hero.unitId = -1;
       }
       if (u.killedBySide < 0) continue; // removed (sold / expired)
+      s.stats.deaths[def.id] = (s.stats.deaths[def.id] ?? 0) + 1;
       if (!u.summoned) {
         const killer = this.sides[u.killedBySide];
         const b = bounty(def, u.isHero);

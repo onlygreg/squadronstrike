@@ -185,8 +185,14 @@ export class Bot {
       }
     }
 
-    // buy cards
-    const keep = this.personality === 'Champion' && wave >= 6 ? s.gold * 0.4 : 0;
+    // buy cards (save up for the next tech tier when it is close)
+    let keep = this.personality === 'Champion' && wave >= 6 ? s.gold * 0.25 : 0;
+    const nt = sim.techAvailable(this.side);
+    if (nt && diff !== 'Easy') {
+      const saveFrom = nt.tier === 2 ? 2 : 6;
+      // only start saving once at least half the price is already in the bank
+      if (wave >= saveFrom && this.personality !== 'Swarm' && s.gold >= nt.cost * 0.5) keep = Math.max(keep, Math.min(s.gold * 0.7, nt.cost));
+    }
     let budget = (s.gold - keep) * spendFrac;
     let guard = 0;
     while (guard++ < 40) {

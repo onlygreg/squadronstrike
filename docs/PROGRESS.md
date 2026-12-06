@@ -13,3 +13,14 @@ Phase 1 milestones (section 13 of the brief).
 
 - 2026-12-06: M1–M6 done in one session. See DECISIONS.md for interpretations and the balance log.
 - Known gaps for Phase 2: match length is short (median ~3.8 min vs 6–9 target), Cog is the strongest race, heroes/Champion bot underperform. Details in BALANCE_REPORT.md and DECISIONS.md.
+
+## Phase 1.5 (pacing, heroes, balance)
+
+- [x] Step 1: defender advantage (Bastion 12k, turret splash, home ground, catch-up income).
+- [x] Step 2: heroes (0.5× promotion, ×2 stats, +3 armour, 50% wave heal) and Champion bot.
+- [x] Step 3: tech timing and Tier III card saving.
+- [x] Step 4: race and personality balance.
+- [x] Step 5: FPS counter toggle.
+- 2026-12-06: median match 6.9 min (63% in 6–9), first-big-fight winner wins 63%, Tier III units in 98% of matches.
+  Open: ~6% of matches reach wave 30 (spawn push stalls full grids); Balanced bot ~59%; scripted counters still mostly
+  0%/100% because fixed formations are deterministic. Quick tuning tools: `tools/pers.sh`, `tools/race.sh`.

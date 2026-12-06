@@ -1,4 +1,4 @@
-# RANK & FILE
+# Squadron Strike
 
 Mobile-first 1v1 lane tug-of-war auto-battler. The full design brief is
 [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) (word for word). Progress lives in

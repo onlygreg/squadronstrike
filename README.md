@@ -1,6 +1,8 @@
-# RANK & FILE
+# Squadron Strike
 
 A mobile-first 1v1 lane tug-of-war auto-battler. Rows are ranks, columns are files.
+
+_Working title in the design brief: RANK & FILE (rows are ranks, columns are files)._
 You never control units: you buy unit cards, arrange them on an 8 × 10 formation grid,
 and every 20 seconds each card spawns its unit on that exact spot. The army marches at
 the enemy Bastion. Destroy it to win.
@@ -8,7 +10,7 @@ the enemy Bastion. Destroy it to win.
 Phase 1 prototype: 18 of 45 units, 3 races, a bot with 6 personalities and 4 difficulties,
 a Battle Lab sandbox, and saved formations. Everything is drawn in code; no image or sound files.
 
-**Play:** https://onlygreg.github.io/rank-and-file/ (once GitHub Pages is enabled, see below).
+**Play:** https://onlygreg.github.io/squadronstrike/ (once GitHub Pages is enabled, see below).
 On iPhone, open it in Safari and use Share → Add to Home Screen for full-screen play.
 
 ## How to play

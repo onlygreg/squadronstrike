@@ -106,3 +106,7 @@ between ticks skipped death effects.
 before wave 10. The structural cause is snowballing: once one side wins a mid-field clash, its survivors join the next
 wave and the Bastion falls within ~1–2 min of the first hit. Bigger levers than ±30% on numbers are suggested in the
 Phase 1 report.
+
+## Name
+
+- Greg renamed the game to **Squadron Strike** (repo `onlygreg/squadronstrike`). The brief's working title was RANK & FILE. Note: the brief asks for no names from the StarCraft II arcade map *Nexus Squadron Strike*; the overlap was flagged to Greg, and the rename is applied at his request. The Vite base stays relative (`./`), which works at `/squadronstrike/` on Pages.

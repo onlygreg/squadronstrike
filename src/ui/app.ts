@@ -81,7 +81,7 @@ export class App {
   showMenu() {
     this.teardown();
     const menu = h('div', { id: 'menu' },
-      h('h1', {}, 'RANK & FILE'),
+      h('h1', {}, 'SQUADRON STRIKE'),
       h('div', { class: 'tag' }, 'Rows are ranks, columns are files. Build the formation; the army does the rest.'),
       h('h3', { style: { margin: '6px 0 0', color: '#8d97c4' } }, 'Play vs bot'),
       h('div', { class: 'group' }, ...DIFFICULTIES.map((d) => h('button', { class: d === 'Normal' ? 'primary' : '', onclick: () => this.startMatch(d) }, d))),

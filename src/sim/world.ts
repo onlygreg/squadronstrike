@@ -484,6 +484,7 @@ export class Sim {
       this.spawnWave();
       this.nextWaveTick += Math.round(WAVE_INTERVAL * TICK_HZ);
     }
+    this.processDeaths(); // deaths caused between ticks (commands, lab edits)
     this.compact();
     this.buildHash();
     if (this.tick % AURA_EVERY === 0) this.auraPass();

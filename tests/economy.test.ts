@@ -21,8 +21,8 @@ describe('grid to spawn mapping', () => {
     expect(spawnCenter(0, UNIT_BY_ID.anvil, 2, 3)).toEqual({ x: 3, y: 9 });
     sim.spawnWave();
     const a = sim.units.find((u) => u.def.id === 'anvil')!;
-    expect(a.x).toBe(3);
-    expect(a.y).toBe(9);
+    expect(a.x).toBeCloseTo(3, 1);
+    expect(a.y).toBeCloseTo(9, 1);
   });
   it('packs spawn several bodies from one cell', () => {
     const sim = newSim();

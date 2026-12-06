@@ -2,7 +2,7 @@ import { GRID_COLS, GRID_ROWS } from '../data/balance';
 import { RACES, RACE_IDS } from '../data/races';
 import { PHASE1_UNITS, UNIT_BY_ID, unitTags } from '../data/units';
 import type { UnitDef } from '../data/types';
-import { fmt } from '../sim/economy';
+import { gold } from '../sim/economy';
 import { footprint } from '../sim/grid';
 import { Sim, type Card } from '../sim/world';
 import type { App } from './app';
@@ -128,7 +128,7 @@ export class Sheet {
         : h('button', { class: this.tab === 'enemy' ? 'on' : '', onclick: () => this.setTab('enemy') }, 'Enemy'),
     );
     const timer = h('span', { class: 'stat wave' }, `W${sim.wave + 1} · ${Math.ceil(sim.timeToWave)}s`);
-    const gold = h('span', { class: 'stat gold' }, lab ? '∞' : `${fmt(sim.sides[0].gold)}g`);
+    const goldEl = h('span', { class: 'stat gold' }, lab ? '∞' : gold(sim.sides[0].gold));
     const close = h('button', { class: 'iconbtn', onclick: () => this.toggle(false), 'aria-label': 'Close' }, '✕');
     const chips = h('div', { class: 'chips' });
     for (const r of RACE_IDS) {
@@ -137,7 +137,7 @@ export class Sheet {
     }
     chips.append(h('span', { class: 'chip triad' + (triad ? ' lv' : '') }, triad ? 'Triad ✓' : 'Triad'));
     const saveBtn = h('button', { class: 'iconbtn', onclick: () => this.app.openSaves(this.side), 'aria-label': 'Saved formations' }, '💾');
-    this.head.append(timer, gold, tabs, close, chips, saveBtn);
+    this.head.append(timer, goldEl, tabs, close, chips, saveBtn);
     if (this.selected) {
       const d = UNIT_BY_ID[this.selected];
       this.head.append(h('span', { class: 'placing' }, `Placing ${d.name}: tap cells`),

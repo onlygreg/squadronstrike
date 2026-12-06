@@ -6,7 +6,7 @@ import { UNIT_BY_ID, unitTags } from '../data/units';
 import type { Body } from '../data/types';
 import { Controller } from '../game/controller';
 import { BattleScene } from '../render/BattleScene';
-import { fmt, investCost, promoteCost, sellRefund, type Track, TRACKS } from '../sim/economy';
+import { fmt, gold, investCost, promoteCost, sellRefund, type Track, TRACKS } from '../sim/economy';
 import type { CmdResult } from '../sim/world';
 import { sfx } from './audio';
 import { clear, h, toast } from './dom';
@@ -162,7 +162,7 @@ export class App {
         h('button', { class: 'iconbtn', onclick: () => this.confirmMenu(), 'aria-label': 'Menu' }, '☰')),
       h('div', { class: 'row', style: { marginTop: '4px' } },
         bar('blue', me.bastionHp, lab ? 'Blue' : 'You'),
-        h('span', { class: 'stat gold' }, lab ? '∞' : `${fmt(me.gold)}g`),
+        h('span', { class: 'stat gold' }, lab ? '∞' : gold(me.gold)),
         lab ? null : h('span', { class: 'stat', style: { color: '#9fe' } }, `+${Math.round(income)}`),
         h('span', { class: 'stat wave' }, `W${sim.wave + 1} ${Math.ceil(sim.timeToWave)}s`),
         sim.beaconHolder >= 0 ? h('span', { class: 'stat', style: { color: sim.beaconHolder === 0 ? '#3fd0ff' : '#ff4d6a' } }, '◎') : null),
@@ -345,7 +345,7 @@ export class App {
     this.openModal((m) => {
       const sim = this.ctrl!.sim;
       const s = sim.sides[0];
-      m.append(h('h2', {}, 'Upgrades'), h('div', { class: 'sub' }, `Gold: ${fmt(s.gold)} · no caps · applies at once to living and future units`));
+      m.append(h('h2', {}, 'Upgrades'), h('div', { class: 'sub' }, `Gold: ${gold(s.gold)} · no caps · applies at once to living and future units`));
       const heroes = s.cards.filter((c) => c.hero);
       if (heroes.length) {
         m.append(h('h3', {}, 'Heroes'));

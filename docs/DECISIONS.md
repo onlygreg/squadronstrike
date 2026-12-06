@@ -75,3 +75,5 @@ Judgement calls made while building Phase 1, so they can be reviewed instead of 
 - In a match, loading a saved formation places cards into empty spots (front rows first) and pays for them until gold runs out. In the Lab it replaces the grid.
 - Pause and speed are allowed vs the bot (single-player).
 - Battle Lab: both grids editable ("Switch side"), unlimited gold, free upgrades (+1, all +10, all +50), set tech per side, pause/step/+1 s, 1×/2×/4×, overlays (ranges, search boxes, detection), damage meter, reset battle, run 20 seeds headless (fixed grids, no bots, wave cap 40).
+- **Spawn jitter.** Each spawned body gets a seeded ±0.04-cell offset. Without it the only random thing in a lab battle is Seedfall, so "run 20 seeds" would return the same result 20 times.
+- **Gold display** drops the "g" once a suffix appears (2.5k, not "2.5kg").

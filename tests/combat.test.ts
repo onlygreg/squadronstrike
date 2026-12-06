@@ -141,8 +141,8 @@ describe('spawn cells', () => {
     expect(e.y - e.r).toBeGreaterThanOrEqual(12);
     expect(e.y).toBeLessThan(13);
     const mine = sim.units.find((u) => u.side === 0)!;
-    expect(mine.x).toBeCloseTo(3.5);
-    expect(mine.y).toBeCloseTo(11.5);
+    expect(mine.x).toBeCloseTo(3.5, 1); // within the small seeded spawn jitter
+    expect(mine.y).toBeCloseTo(11.5, 1);
   });
   it('respects the 200 unit cap: back rows skip', () => {
     const sim = newSim();

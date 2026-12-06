@@ -58,3 +58,9 @@ export function fmt(n: number): string {
   const s = Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1);
   return s.replace(/\.0$/, '') + units[i];
 }
+
+/** Gold display: 950g, 1.2k, 3.4M (no 'g' after a suffix, so 2.5k never reads as kilograms). */
+export function gold(n: number): string {
+  const s = fmt(Math.floor(n));
+  return /[a-zA-Z]$/.test(s) ? s : s + 'g';
+}

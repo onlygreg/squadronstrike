@@ -84,6 +84,7 @@ interface Zone { active: boolean; side: 0 | 1; x: number; y: number; r: number; 
 interface Charge { active: boolean; at: number; side: 0 | 1; targetId: number; x: number; y: number; dmg: number; splash: number; splashR: number; typeId: string }
 
 const MAX_HITS_PER_TICK = 64;
+const SPAWN_JITTER = 0.08;
 const HASH_COLS = FIELD_W;
 const HASH_ROWS = FIELD_H;
 const pairKey = (a: number, b: number) => (a < b ? a * 1048576 + b : b * 1048576 + a);
@@ -420,7 +421,10 @@ export class Sim {
         }
         for (let i = 0; i < def.pack; i++) {
           const o = packOffset(def.pack, i);
-          const u = this.addUnit(s.side, def, card.id, c.x + o.x * (s.side === 0 ? 1 : -1), c.y + o.y * (s.side === 0 ? 1 : -1));
+          // tiny seeded jitter so different seeds play out differently (Battle Lab "run 20 seeds")
+          const jx = (this.rng.next() - 0.5) * SPAWN_JITTER;
+          const jy = (this.rng.next() - 0.5) * SPAWN_JITTER;
+          const u = this.addUnit(s.side, def, card.id, c.x + o.x * (s.side === 0 ? 1 : -1) + jx, c.y + o.y * (s.side === 0 ? 1 : -1) + jy);
           this.refreshStats(u);
           spawned.push(u);
         }

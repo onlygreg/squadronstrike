@@ -440,6 +440,14 @@ Moonlit Watcher: T3, 470 · flying · Ethereal
   Fortress, Sky, Shadow, Champion) and difficulties Easy /
   Normal / Hard / Brutal. Only Brutal cheats (+20% income).
   Champion promotes 2–3 cards and pours gold into them.
+  [Phase 1.5] Champion promotes 2 cards from wave 3 (3 from wave
+  9) and spends up to 25% of its gold on their cheap hero levels.
+- [Phase 1.5] Tech timing: Normal and harder bots buy Tier II by
+  wave 4–5 and Tier III by wave 9–10 (Easy 4 waves later, Swarm 2
+  later), saving gold for two waves beforehand, unless they are
+  about to lose (own Bastion under 40% and behind). After Tier
+  III they save for Tier III cards until they own 2 (+1 every 4
+  waves).
 - The bot invests, techs and upgrades: Attack on unit types it
   owns 4+ copies of, Armour against low-damage armies, Speed on
   fast hitters, HP on tanks. It puts tanks in front (and pairs

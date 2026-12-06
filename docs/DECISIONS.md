@@ -141,3 +141,14 @@ capped its card count, so its army was too small. Turning hero spending off enti
 so the personality still shows heroes: it promotes 2 heroes from wave 3 (3 from wave 9), preferring its highest-tier
 tank, and spends up to 25% of gold on hero levels that cost ≤ 30% of the unit's price. Result: 47% in 120 bot matches
 (target 45–55%). Its weak matchup is still Balanced (~15–20%).
+
+## Phase 1.5 — step 3: tech
+
+Bots already had tech timing, but upgrades, investing and hero levels spent gold the tech savings were meant to keep, and
+after Tier III no bot could afford a ~500-gold card because it spent its gold on cheap cards every wave. Now one savings
+figure (`keep`) is computed first and every spending path respects it; after Tier III the bot saves for its best-scored
+Tier III card until it owns 2 (+1 every 4 waves). Result: Tier II median wave 4 (100% by wave 6), Tier III median wave 10
+(82% by wave 11); Tier II units in 84% of matches, Tier III in 98% (was 21%).
+
+Side effect: Tier III units now decide more games, which exposed race gaps (Cog 75%, Gloam 30%) and pushed Champion to
+74% (it promotes its Tier III tank). Those are handled in step 4.

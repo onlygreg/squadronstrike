@@ -162,6 +162,7 @@ export class Sheet {
     this.cardsLayer = [];
     const sim = this.sim;
     const enemy = this.tab === 'enemy';
+    this.gridEl.classList.toggle('enemy', enemy);
     const cards = enemy
       ? sim.sides[1 - this.side].lastSpawn.map((c, i) => ({ id: -1 - i, typeId: c.typeId, col: c.col, row: c.row, hero: c.hero ? { name: c.heroName } : null }))
       : sim.sides[this.side].cards;

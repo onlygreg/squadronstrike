@@ -150,8 +150,10 @@ button.on { border-color: var(--blue); box-shadow: 0 0 8px rgba(63, 208, 255, 0.
 /* ── Lab ── */
 #labbar { position: fixed; left: 0; right: 0; bottom: 0; padding: 4px 6px calc(var(--sab) + 4px); background: rgba(7, 10, 20, 0.95);
   display: flex; flex-wrap: wrap; gap: 4px; }
-#labbar button { flex: 1 1 18%; min-height: 44px; font-size: 12px; padding: 0 2px; }
+#labbar button { flex: 1 1 13%; min-height: 44px; font-size: 11px; padding: 0 2px; min-width: 0; }
 .meter { font-size: 12px; }
 .meter .mrow { display: grid; grid-template-columns: 24px 1fr 56px; gap: 4px; align-items: center; margin: 2px 0; }
 .meter .mrow img { width: 22px; height: 22px; }
 .meter .mbar { height: 8px; border-radius: 4px; }
+
+.grid.enemy .rn { display: none; }

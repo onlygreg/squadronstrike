@@ -1,0 +1,249 @@
+import { ECON, GRID_COLS, GRID_ROWS, TICK_HZ } from '../data/balance';
+import { RACE_IDS } from '../data/races';
+import { PHASE1_UNITS, UNIT_BY_ID } from '../data/units';
+import type { RaceId, UnitDef } from '../data/types';
+import { investCost, type Track } from '../sim/economy';
+import { footprint } from '../sim/grid';
+import { Rng } from '../sim/rng';
+import type { Sim } from '../sim/world';
+
+export type Personality = 'Balanced' | 'Swarm' | 'Fortress' | 'Sky' | 'Shadow' | 'Champion';
+export type Difficulty = 'Easy' | 'Normal' | 'Hard' | 'Brutal';
+export const PERSONALITIES: Personality[] = ['Balanced', 'Swarm', 'Fortress', 'Sky', 'Shadow', 'Champion'];
+export const DIFFICULTIES: Difficulty[] = ['Easy', 'Normal', 'Hard', 'Brutal'];
+
+export type Role = 'tank' | 'melee' | 'assassin' | 'ranged' | 'artillery' | 'support' | 'detector' | 'air';
+
+export const ROLE: Record<string, Role> = {
+  rivetjack: 'tank', ticker: 'ranged', searchlight: 'detector', sootSapper: 'assassin', gatling: 'ranged', anvil: 'tank',
+  mossling: 'melee', thornspitter: 'ranged', sapTender: 'support', sporelobber: 'artillery', truffleHound: 'detector',
+  canopyWhale: 'air', lantern: 'detector', ashmoth: 'air', hushblade: 'assassin', duskwing: 'air', lampSnuffer: 'support',
+  mourningGiant: 'tank',
+};
+
+/** Preferred rows (front = 1) per role. */
+const ROLE_ROWS: Record<Role, number[]> = {
+  tank: [1, 2],
+  melee: [2, 3, 1],
+  assassin: [2, 3],
+  ranged: [4, 5, 3, 6],
+  artillery: [7, 8, 6, 9],
+  support: [4, 5, 6],
+  detector: [3, 4, 5],
+  air: [5, 6, 4, 7],
+};
+
+const PERSONALITY_WEIGHT: Record<Personality, (d: UnitDef) => number> = {
+  Balanced: () => 1,
+  Swarm: (d) => (d.tier === 1 ? 2.2 : d.tier === 2 ? 0.6 : 0.3) * (d.pack > 1 ? 1.8 : 1),
+  Fortress: (d) => (d.body === 'heavy' ? 2 : 0.6) * (ROLE[d.id] === 'tank' ? 1.6 : 1),
+  Sky: (d) => (d.flying ? 2.6 : d.attack && d.attack.hits !== 'G' ? 1.2 : 0.5),
+  Shadow: (d) => (d.permCloak || d.race === 'gloam' ? 2.2 : 0.6) * (d.id === 'lampSnuffer' ? 1.5 : 1),
+  Champion: (d) => (d.tier >= 2 ? 1.5 : 0.8),
+};
+
+interface EnemyRead {
+  flyers: number;
+  cloaked: number;
+  heavy: number;
+  ethereal: number;
+  lowDamage: number;
+  total: number;
+}
+
+export class Bot {
+  rng: Rng;
+  race: RaceId;
+  nextDecision = 0;
+  constructor(
+    public sim: Sim,
+    public side: 0 | 1,
+    public personality: Personality,
+    public difficulty: Difficulty,
+    seed: number,
+  ) {
+    this.rng = new Rng(seed * 7919 + side * 104729 + 17);
+    this.race = this.rng.pick(RACE_IDS);
+    if (personality === 'Shadow') this.race = 'gloam';
+  }
+
+  /** Called every tick; acts a few seconds before each wave spawn. */
+  update(): void {
+    const sim = this.sim;
+    if (sim.winner !== -1) return;
+    const lead = this.difficulty === 'Easy' ? 2 : 4;
+    const decideAt = sim.nextWaveTick - lead * TICK_HZ;
+    if (sim.tick >= decideAt && this.nextDecision <= sim.tick) {
+      this.decide();
+      this.nextDecision = sim.nextWaveTick + 1;
+    }
+  }
+
+  private read(): EnemyRead {
+    const snap = this.sim.sides[1 - this.side].lastSpawn;
+    const r: EnemyRead = { flyers: 0, cloaked: 0, heavy: 0, ethereal: 0, lowDamage: 0, total: 0 };
+    for (const c of snap) {
+      const d = UNIT_BY_ID[c.typeId];
+      const w = d.cost;
+      r.total += w;
+      if (d.flying) r.flyers += w;
+      if (d.permCloak || d.race === 'gloam') r.cloaked += w;
+      if (d.body === 'heavy') r.heavy += w;
+      if (d.body === 'ethereal') r.ethereal += w;
+      if (d.attack && d.attack.damage * (d.pack > 1 ? 1 : 1) <= 10) r.lowDamage += w;
+    }
+    return r;
+  }
+
+  private score(d: UnitDef, e: EnemyRead, owned: Map<string, number>): number {
+    let s = PERSONALITY_WEIGHT[this.personality](d);
+    if (d.race === this.race) s *= 1.8;
+    const smart = this.difficulty !== 'Easy';
+    const share = (x: number) => (e.total > 0 ? x / e.total : 0);
+    if (smart) {
+      if (share(e.flyers) > 0.2 && d.attack && d.attack.hits !== 'G') s *= 1 + 2 * share(e.flyers);
+      if (share(e.flyers) > 0.4 && d.attack && d.attack.hits === 'G') s *= 0.5;
+      if (share(e.cloaked) > 0.15 && d.detector) s *= 1 + 4 * share(e.cloaked);
+      if (share(e.heavy) > 0.4 && d.attack && (d.attack.type === 'blast' || d.abilities.some((a) => a.kind === 'bleed' || a.kind === 'sporeCloud')))
+        s *= 1.5;
+      if (share(e.ethereal) > 0.35 && d.attack?.type === 'arcane') s *= 1.5;
+    }
+    // need a frontline and some support
+    const role = ROLE[d.id];
+    const tanks = [...owned.entries()].filter(([id]) => ROLE[id] === 'tank').reduce((a, [, n]) => a + n, 0);
+    if (role === 'tank' && tanks < 2) s *= 2;
+    if (role === 'support' && (owned.get(d.id) ?? 0) >= 2) s *= 0.3;
+    if (d.id === 'lampSnuffer' && (owned.get(d.id) ?? 0) >= 1 && this.personality !== 'Shadow') s *= 0.3;
+    // variety: diminishing returns per copy
+    s /= 1 + 0.25 * (owned.get(d.id) ?? 0);
+    // higher tiers are better value later
+    if (d.tier === 3) s *= 1.4;
+    return s * (0.75 + this.rng.next() * 0.5);
+  }
+
+  private decide(): void {
+    const sim = this.sim;
+    const s = sim.sides[this.side];
+    const wave = sim.wave + 1; // the wave about to spawn
+    const e = this.read();
+    const diff = this.difficulty;
+    const spendFrac = diff === 'Easy' ? 0.7 : 1;
+
+    // tech
+    const t = sim.techAvailable(this.side);
+    if (t && t.ready) {
+      const reserve = t.tier === 2 ? 0 : 100;
+      if (s.gold >= t.cost + reserve && (t.tier === 2 ? wave >= 3 : wave >= 8)) sim.buyTech(this.side);
+    }
+    // invest early
+    const investCap = this.personality === 'Swarm' ? 2 : this.personality === 'Champion' ? 5 : 4;
+    if (wave >= 2 && wave <= 10 && s.investCount < investCap && s.investCount < wave / 2) {
+      if (s.gold >= investCost(s.investCount) + 120) sim.invest(this.side);
+    }
+
+    // champion: promote 2-3 most expensive cards
+    if (this.personality === 'Champion' && wave >= 4) {
+      const heroes = s.cards.filter((c) => c.hero).length;
+      const want = wave >= 10 ? 3 : 2;
+      if (heroes < want) {
+        const cand = s.cards.filter((c) => !c.hero).sort((a, b) => UNIT_BY_ID[b.typeId].cost - UNIT_BY_ID[a.typeId].cost || a.id - b.id)[0];
+        if (cand && s.gold >= UNIT_BY_ID[cand.typeId].cost) sim.promote(this.side, cand.id);
+      }
+      for (const c of s.cards) {
+        if (!c.hero) continue;
+        for (const tr of ['atk', 'hp', 'arm', 'spd'] as Track[]) {
+          const p = sim.heroPrice(this.side, c.id, tr);
+          if (s.gold * 0.5 >= p) sim.buyHeroUpgrade(this.side, c.id, tr);
+        }
+      }
+    }
+
+    // upgrades
+    const upgradeFrom = diff === 'Easy' ? 9 : 5;
+    if (wave >= upgradeFrom) {
+      const budget = s.gold * (this.personality === 'Fortress' ? 0.45 : this.personality === 'Swarm' ? 0.3 : 0.35);
+      let spent = 0;
+      const owned = this.ownedCounts();
+      const types = [...owned.keys()].sort((a, b) => (owned.get(b)! - owned.get(a)!) || (a < b ? -1 : 1));
+      const lowDmgEnemy = e.total > 0 && e.lowDamage / e.total > 0.45;
+      for (const id of types) {
+        const d = UNIT_BY_ID[id];
+        const n = owned.get(id)!;
+        const tracks: Track[] = [];
+        if (n >= 4) tracks.push('atk');
+        if (lowDmgEnemy && d.body === 'heavy') tracks.push('arm');
+        if (d.attack && d.attack.interval <= 0.8) tracks.push('spd');
+        if (ROLE[id] === 'tank') tracks.push('hp');
+        if (this.personality === 'Fortress' && d.body === 'heavy') tracks.push('arm');
+        for (const tr of tracks) {
+          const p = sim.upgradePrice(this.side, id, tr);
+          if (spent + p <= budget && p <= s.gold) {
+            sim.buyUpgrade(this.side, id, tr);
+            spent += p;
+          }
+        }
+      }
+    }
+
+    // buy cards
+    const keep = this.personality === 'Champion' && wave >= 6 ? s.gold * 0.4 : 0;
+    let budget = (s.gold - keep) * spendFrac;
+    let guard = 0;
+    while (guard++ < 40) {
+      const owned = this.ownedCounts();
+      const avail = PHASE1_UNITS.filter((d) => d.tier <= s.tech && d.cost <= budget && d.cost <= s.gold);
+      if (!avail.length) break;
+      if (this.personality === 'Champion' && s.cards.length >= 8 + wave / 2) break;
+      let best: UnitDef | null = null;
+      let bs = -1;
+      for (const d of avail) {
+        const sc = this.score(d, e, owned);
+        if (sc > bs) {
+          bs = sc;
+          best = d;
+        }
+      }
+      if (!best) break;
+      const spot = this.findSpot(best);
+      if (!spot) break;
+      const r = sim.placeCard(this.side, best.id, spot.col, spot.row);
+      if (!r.ok) break;
+      budget -= best.cost;
+    }
+  }
+
+  private ownedCounts(): Map<string, number> {
+    const m = new Map<string, number>();
+    for (const c of this.sim.sides[this.side].cards) m.set(c.typeId, (m.get(c.typeId) ?? 0) + 1);
+    return m;
+  }
+
+  private findSpot(d: UnitDef): { col: number; row: number } | null {
+    const sim = this.sim;
+    const role = ROLE[d.id] ?? 'ranged';
+    const f = footprint(d);
+    const random = this.difficulty === 'Easy';
+    const rows = random ? shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], this.rng) : [...ROLE_ROWS[role], ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]];
+    const center = [3, 4, 2, 5, 1, 6, 0, 7];
+    for (const row of rows) {
+      const cols = random ? shuffle([0, 1, 2, 3, 4, 5, 6, 7], this.rng) : center;
+      for (const col of cols) {
+        if (row + f - 1 > GRID_ROWS || col + f > GRID_COLS) continue;
+        if (!sim.canPlace(this.side, d.id, col, row)) return { col, row };
+      }
+    }
+    return null;
+  }
+}
+
+function shuffle<T>(a: T[], rng: Rng): T[] {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = rng.int(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+export function incomeMultFor(d: Difficulty): number {
+  return d === 'Brutal' ? ECON.brutalIncome : 1;
+}

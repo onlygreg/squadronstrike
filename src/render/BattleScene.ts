@@ -343,7 +343,7 @@ export class BattleScene extends Phaser.Scene {
         else alpha = 0.8;
       }
       b.img.setAlpha(alpha);
-      if (b.flashUntil > now) b.img.setTint(0xffffff).setTintMode(Phaser.TintModes.ADD);
+      if (b.flashUntil > now) b.img.setTint(0x505050).setTintMode(Phaser.TintModes.ADD);
       else b.img.clearTint();
       if (b.shadow) b.shadow.setPosition(x + 10, y + 14).setAlpha(alpha * 0.8).setScale((u.r * 2.6 * PX) / 64);
       if (u.isHero) {

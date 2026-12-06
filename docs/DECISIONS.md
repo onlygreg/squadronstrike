@@ -1,0 +1,77 @@
+# Decisions
+
+Judgement calls made while building Phase 1, so they can be reviewed instead of asked about.
+
+## Setup
+
+- **Repo.** No existing repo fit; Greg chose a new private repo `onlygreg/rank-and-file`. The session could not create repos, so Greg creates it and the work is pushed there.
+- **Versions.** Phaser 4.2.1 (current stable), Vite 8, Vitest 5, TypeScript 7.
+- **Vite base path** is `./` (relative). It works on GitHub Pages under any repo name, from `file://`, and inside Capacitor with no change.
+- **PWA.** `public/manifest.webmanifest` + an SVG icon (the only non-code asset; it is vector and app chrome, not game art). No service worker yet: offline caching would make testing new Pages builds on the phone confusing.
+- **Milestone commits.** The sim was written in one pass covering M1–M4 mechanics (they share the same tick loop), then verified and committed milestone by milestone.
+
+## Field and coordinates
+
+- Field is 8 × 44 cells. Each Bastion zone is 2 cells deep at either end; formation rows are the 10 rows directly in front (bottom player: y 2–12; top player mirrored, y 32–42). Front lines start 20 cells apart, so first contact is about 6–7 s after a spawn.
+- The top player's grid is a 180° rotation of the bottom player's (their column 0 is on their left as they face down).
+- **Enemy tab** shows the enemy's last spawned formation as it stands on the battlefield facing you: their front row at the bottom, columns mirrored.
+- Distances: ranges are edge to edge (center distance − both radii). The **search box** is measured on centers in the unit's own forward frame. Detection/aura radii are plain circles on centers.
+- Units are clamped inside the field and cannot walk into either Bastion zone.
+
+## Combat
+
+- **Hits are resolved instantly** in the sim (hitscan). Projectiles are visual only. Exception: Soot Sapper's charge (1 s fuse) and spore clouds are real delayed/area effects.
+- Damage formula order: `base × (1 + 0.1·Attack) × hero 1.5 × Triad 1.08 × ability mults (Wind-Up, Backstab, Ambush, Lament) × type multiplier × taken mults (Hunter's Mark, Searchlight light, Brace) − armour`, min 0. Splash falloff multiplies before armour.
+- **Brace** "first 4 s of combat" starts at the unit's first attack or first time it is hit.
+- **Wind-Up** counts shots per unit; every 4th is double. **Backstab** applies when the target is currently attacking someone other than the Hushblade.
+- **Soot Sapper**: its attack does no immediate damage; it plants the charge (90 to the target + 40 splash r1 after 1 s). If the target dies, the charge blows where it last was.
+- **Splash** never hits allies; it ignores cloak. Pulse (Canopy Whale) and cleave (Mourning Giant) deal full damage to everything in their radius.
+- **Mourning Giant cleave** = enemies within 1 cell of its target (and in reach) take full damage.
+- **Several attacks per tick**: the cooldown loop fires as many attacks as fit in a tick (capped at 64 per tick). Attacks faster than 0.12 s are drawn as a continuous beam.
+- **Bastion attacks**: a unit attacks the enemy Bastion when it has no unit target and the Bastion face is within its range. Bastion = Heavy, armour 1. Units prefer enemy units over the Bastion.
+- **Turret** targets the nearest visible enemy within 5 cells of its face.
+- **Stalemate**: contact time between two enemies is accumulated (fighting or body-blocking). "Can't hurt" means 0 damage per hit after all known mults both ways and no on-hit effect (bleed, mark, Sapper charge, Nightfall stun) and/or the target is invisible to it. After 3 s the pair is ignored for the rest of their lives.
+- **Blocking**: enemy bodies in the same layer push each other apart fully; allies only soft-separate (20% overlap allowed, stationary units yield less) so back rows flow past a stopped front line.
+- **Stomp** fires when any enemy ground unit is within 1.5 cells and the 5 s cooldown is ready (first stomp ready after 2.5 s).
+- **Truffle Hound Pounce** needs a cloaked ground enemy inside its own detection radius and within 3 cells (edge); it lands next to the target and attacks it.
+- **Ashmoth Drawn to Light** looks for enemy detector units within 6 cells (circle) first; detectors still count while snuffed.
+- **Leash**: "ally ahead" = nearest allied unit with an attack that is further forward (any lane, within 4 cells sideways). Supports drift gently toward that ally's lane.
+- Healers pick the ally with the most missing HP (ties by id). Heals are per tick (10 HP/s).
+
+## Stealth
+
+- Gloam units spawn cloaked. Attacking (or healing/casting) breaks cloak; passive auras do not.
+- Re-veil timer = 4 s since the last attack or hit. For permanently cloaked Gloam (Hushblade) Re-veil only re-arms Ambush Strike.
+- Ambush Strike / Nightfall require the matching Resonance level at the time of the attack.
+- A Lamp Snuffer that is snuffing at least one detector is revealed for the next aura pass. A snuffed Truffle Hound can't pounce.
+- Spore Burst and Sporelobber clouds are reveal zones owned by the side that created them.
+
+## Economy and waves
+
+- Wave 1 spawns at 20 s; then every 20 s. Income `100 + 8 × wave` is paid at each spawn (plus invest and Beacon).
+- **Tech** "from wave 3 / wave 7" = can be bought once the wave about to spawn is wave 3 / 7, so the new tier can be fielded that wave.
+- **Beacon**: counts all living units in the circle at 5 Hz. The side with more units accumulates time (reset when it loses the lead); 4 s captures. The holder keeps it until the other side captures.
+- **Unit cap**: cards spawn front rows first, so the back rows are the ones skipped; the HUD and grid show skipped cards. Sprouts count toward living units.
+- **Selling a hero** removes the living hero body too (it is tied to the card). Normal units already on the field stay when their card is sold.
+- Bounty is paid to the killer side per body (8% of cost / pack size). Salvage refunds the owner 5% per body.
+- Kills by damage over time and Sapper charges still give bounty.
+
+## Heroes
+
+- A hero's sim radius stays the tier radius; it is only *drawn* 30% bigger (keeps spacing and collisions identical).
+- A merged pack hero keeps the type's tier radius and moves as one body.
+- Hero names: "<first> <title>" from per-race word lists via the sim RNG (deterministic).
+- Heroes heal 25% at each wave spawn while alive; permanently cloaked Gloam heroes re-arm Ambush Strike each wave.
+
+## Bot
+
+- Acts once per wave, 4 s before the spawn (2 s on Easy). Picks a main race at random (Shadow always Gloam) and borrows other races when the counters call for it.
+- Easy: random placement, spends 70%, no counters, upgrades from wave 9. Normal/Hard/Brutal: role-based rows (tanks front, assassins next to them, support/detectors mid, ranged behind, artillery back), counters, upgrades from wave 5. Brutal = Hard + 20% income (the only cheat).
+- The bot only reads your last spawned formation (`lastSpawn`), never live edits.
+
+## UI
+
+- Tapping a placed card also opens its info card (in addition to long-press), because a plain tap has no other meaning there.
+- In a match, loading a saved formation places cards into empty spots (front rows first) and pays for them until gold runs out. In the Lab it replaces the grid.
+- Pause and speed are allowed vs the bot (single-player).
+- Battle Lab: both grids editable ("Switch side"), unlimited gold, free upgrades (+1, all +10, all +50), set tech per side, pause/step/+1 s, 1×/2×/4×, overlays (ranges, search boxes, detection), damage meter, reset battle, run 20 seeds headless (fixed grids, no bots, wave cap 40).

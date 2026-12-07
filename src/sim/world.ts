@@ -929,7 +929,7 @@ export class Sim {
       }
     }
     if (best) {
-      best.hp = Math.min(best.maxHp, best.hp + ab.hps * DT * u.healMult);
+      best.hp = Math.min(best.maxHp, best.hp + ab.hps * DT * u.healMult * unitDamageAt(this.wave));
       if (u.def.race === 'gloam' && !u.permCloak) this.breakCloak(u);
       if (this.tick % 10 === 0) {
         const e = this.pushEvent('heal', u.side, best.x, best.y);
@@ -1124,7 +1124,7 @@ export class Sim {
         if (o.side !== u.side) {
           if (this.canHit(u, o)) this.damage(u, o, a.damage * mult, a.type, false);
         } else if (ph && o !== u) {
-          o.hp = Math.min(o.maxHp, o.hp + ph.heal * u.healMult);
+          o.hp = Math.min(o.maxHp, o.hp + ph.heal * u.healMult * unitDamageAt(this.wave));
         }
       }
       const b = this.pushEvent('boom', u.side, u.x, u.y);
@@ -1428,7 +1428,7 @@ export class Sim {
         let rate = 0;
         if (quiet) rate = bl.regrowPct;
         else if (res >= 3) rate = bl.regrowPct * bl.overgrowthMult;
-        if (rate > 0) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * rate * DT);
+        if (rate > 0) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * rate * DT * unitDamageAt(this.wave));
       }
       // Gloam Re-veil
       if (u.def.race === 'gloam' && this.sides[u.side].resonance.gloam >= 2) {

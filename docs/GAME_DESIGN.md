@@ -212,12 +212,12 @@ Heroes:
 internal ids unchanged): cog = Iron Division, bloom = Rapid
 Response, gloam = Spectre Systems. Resonance and Triad are
 removed: each army keeps exactly one fixed trait.
-- Iron Division, Heavy Plating: +2 armour and +20% HP; armour
-  upgrades cost 25% less. [Phase 2a balance: was +1 armour]
+- Iron Division, Heavy Plating: +2 armour and +30% HP; armour
+  upgrades cost 25% less. [Phase 2a: was +1 armour; 2b: HP 20% -> 30%]
 - Rapid Response, Field Medicine: heal 3% max HP per second [was 2.5%]
   after 3 s without taking damage.
 - Spectre Systems, Active Camo: spawn camouflaged until the first
-  attack; that first strike deals +75%. [Phase 2a balance]
+  attack; that first strike deals +50%. [2a: +75%; 2b: +50%]
 The text below is the old Phase 1 rule, kept for reference (code
 behind RULES.resonance / RULES.triad, used only by legacy tests).
 
@@ -686,5 +686,9 @@ sides... they grow because they don't die and start stacking."
   command bunkers with a twin-cannon turret.
 - Soldiers redrawn with realistic proportions (smaller heads,
   longer bodies) so they read as soldiers, not mascots.
+- Healing (medics, medevac, Field Medicine) is scaled by the same
+  damage share. Balance for the slower fights: Iron HP bonus 30%,
+  Spectre first strike +50%, Combat Mech 1800 HP, Quadcopter
+  damage 8.
 
 END OF BRIEF

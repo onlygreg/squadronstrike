@@ -14,7 +14,7 @@ export const RACES: Record<RaceId, RaceInfo> = {
   cog: {
     id: 'cog', name: 'Iron Division', short: 'Iron',
     colors: { main: '#6f7d3c', accent: '#4a5326', glow: '#ffcc66' },
-    trait: 'Heavy Plating: +2 armour and +20% HP; armour upgrades cost 25% less.',
+    trait: 'Heavy Plating: +2 armour and +30% HP; armour upgrades cost 25% less.',
     resonance: [
       'Salvage: dead Cogwright units refund 5% of their cost.',
       'Overclock: +10% attack speed.',
@@ -42,7 +42,7 @@ export const RACES: Record<RaceId, RaceInfo> = {
   gloam: {
     id: 'gloam', name: 'Spectre Systems', short: 'Spectre',
     colors: { main: '#3d4654', accent: '#35e0ff', glow: '#35e0ff' },
-    trait: 'Active Camo: spawn camouflaged until the first attack; that first strike deals +75%.',
+    trait: 'Active Camo: spawn camouflaged until the first attack; that first strike deals +50%.',
     resonance: [
       'Ambush Strike: first attack out of cloak deals +100%.',
       'Re-veil: re-cloak after 4 s without attacking or being hit.',

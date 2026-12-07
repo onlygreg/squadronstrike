@@ -272,3 +272,8 @@ rebuilds when a card's affordability changes. Checked with a headless phone test
 - Scenery replaced (src/render/warScene.ts); the old green hills, clouds and castle forts are gone. The bunker turret
   sits where the old fort cannon was so turret shots still line up.
 - Soldier rig proportions changed (head 0.17 -> 0.125 of height, longer legs and torso) to read as soldiers.
+- Balance under mass battles (128 matches per army, `tools/race.sh 8`, ~8 min a run now): first pass Iron 34 / Rapid
+  53 / Spectre 63. Scaling healing by the same damage share kept ratios but changed nothing (35/51/64). Iron HP bonus
+  20% -> 30% and Spectre first strike +75% -> +50%: 45/47/59. Combat Mech 2000 -> 1800 HP and Quadcopter damage
+  9 -> 8: 41/52/57. Spectre stays a little ahead; the larger 400-match check is too slow to run per change now
+  (matches are longer with big armies), so it is a follow-up. Median match 8.6 min, peak ~350 units.

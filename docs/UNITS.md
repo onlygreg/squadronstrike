@@ -6,7 +6,7 @@ Resonance thresholds (different unit types on the grid): 2 / 4 / 6.
 
 ## Iron Division
 
-**Trait:** Heavy Plating: +2 armour and +20% HP; armour upgrades cost 25% less.
+**Trait:** Heavy Plating: +2 armour and +30% HP; armour upgrades cost 25% less.
 
 - Resonance I: Salvage: dead Cogwright units refund 5% of their cost.
 - Resonance II: Overclock: +10% attack speed.
@@ -58,7 +58,7 @@ Resonance thresholds (different unit types on the grid): 2 / 4 / 6.
 
 ## Spectre Systems
 
-**Trait:** Active Camo: spawn camouflaged until the first attack; that first strike deals +75%.
+**Trait:** Active Camo: spawn camouflaged until the first attack; that first strike deals +50%.
 
 - Resonance I: Ambush Strike: first attack out of cloak deals +100%.
 - Resonance II: Re-veil: re-cloak after 4 s without attacking or being hit.
@@ -69,7 +69,7 @@ Resonance thresholds (different unit types on the grid): 2 / 4 / 6.
 | Masquer | 2 | T1 | 70 | ground | ethereal | arcane melee, G · 13 / 1 s | 170 | Riposte: 25% chance to strike back instantly when hit in melee. | cloaked |
 | Scanner Bot | **1** | T1 | 80 | ground | ethereal | arcane 3.5, G+A · 9 / 1 s | 130 | Spotter (radius 3): its scanner reveals camouflaged enemies. Laser blaster, can hit aircraft. | cloaked, detector, antiair |
 | Marionette | 2 | T1 | 60 (pack 3) | ground | ethereal | pierce melee, G · 5 / 0.9 s | 45 each | Pack of 3. Cut Strings: when one dies, Marionettes within 2 cells get +10% damage for the wave (max +50%). | cloaked, pack |
-| Quadcopter Pair | **1** | T1 | 70 (pack 2) | flying | ethereal | arcane 2, G+A · 9 / 1 s | 70 each | Two armed quadcopters. Signal Hunters: target enemy spotters first if any are within 6 cells. | flying, cloaked, antiair, pack |
+| Quadcopter Pair | **1** | T1 | 70 (pack 2) | flying | ethereal | arcane 2, G+A · 8 / 1 s | 70 each | Two armed quadcopters. Signal Hunters: target enemy spotters first if any are within 6 cells. | flying, cloaked, antiair, pack |
 | Candle Keeper | 2 | T1 | 70 | ground | ethereal | none | 130 | Mends the most damaged Ethereal ally within 3 cells, 10 HP/s. | cloaked, support |
 | Stealth Operative | **1** | T1 | 85 | ground | ethereal | pierce melee, G · 14 / 1.1 s | 150 | Always camouflaged. Flank: double damage vs targets already fighting another unit. | cloaked |
 | Mirrorguard | 2 | T2 | 210 | ground | heavy | pierce melee, G · 24 / 1.1 s | 680 | Mirror Plate: reflects 25% of ranged damage taken back at the shooter. | cloaked |
@@ -79,5 +79,5 @@ Resonance thresholds (different unit types on the grid): 2 / 4 / 6.
 | Echo Weaver | 2 | T2 | 230 | ground | ethereal | arcane 4, G+A · 14 / 1 s | 380 | Every 7 s, conjures an Echo of the most expensive ally within 3 cells (50% HP, 30% damage, lasts 8 s, max 2). | cloaked, antiair |
 | Puppeteer | 2 | T3 | 580 | ground | ethereal | arcane 5, G+A · 20 / 1.2 s | 1300 | Strings of Command: every 10 s, takes control of the most expensive non-T3 enemy within 5 cells for 6 s. | cloaked, antiair |
 | Ghost Galleon | 2 | T3 | 650 | flying | ethereal | arcane 4, G+A · 40 / 2 s | 1500 | Broadside: every volley hits up to 4 targets. | flying, cloaked, antiair |
-| Combat Mech | **1** | T3 | 540 | ground | ethereal | arcane melee, cleave, G · 70 / 1.4 s | 2000 | Power Fist: hits sweep a 1-cell arc. Combat AI: +5% damage each time an ally dies within 4 cells (max +50%). | cloaked, splash |
+| Combat Mech | **1** | T3 | 540 | ground | ethereal | arcane melee, cleave, G · 70 / 1.4 s | 1800 | Power Fist: hits sweep a 1-cell arc. Combat AI: +5% damage each time an ally dies within 4 cells (max +50%). | cloaked, splash |
 | Moonlit Watcher | 2 | T3 | 470 | flying | ethereal | arcane 8, G+A · 85 / 2.5 s | 900 | Detector (radius 6). Pinpoint: double damage vs cloaked targets. | flying, cloaked, detector, antiair |

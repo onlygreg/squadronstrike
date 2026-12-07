@@ -1,7 +1,7 @@
 import {
   AURA_EVERY, BASTION, DEFENCE, BASTION_DEPTH, CC_IMMUNITY, DAMAGE_TABLE, BASE_ARMOUR, DT, ECON, FIELD_H, FIELD_W,
   GRID_ROWS, HERO, LEASH_GAP, MOVE_SPEED, PREP_TIME, RACE_NUMBERS, RADIUS, RESONANCE_THRESHOLDS, SEARCH,
-  SPARK_COOLDOWN, SPROUT, STALEMATE_TIME, T3_ARMOUR_BONUS, TICK_HZ, TRIAD, UNIT_CAP, UPGRADE, WAVE_INTERVAL,
+  SPARK_COOLDOWN, SPROUT, STALEMATE_TIME, T3_ARMOUR_BONUS, TICK_HZ, TRIAD, UNIT_CAP, unitDamageAt, UPGRADE, WAVE_INTERVAL,
   RULES, FIXED_RES,
 } from '../data/balance';
 import { RACES, RACE_IDS } from '../data/races';
@@ -1230,6 +1230,7 @@ export class Sim {
     let dmg: number;
     if (dot) dmg = raw * this.takenMult(t);
     else dmg = this.hitDamage(raw, dtype, t);
+    if (src || dot) dmg *= unitDamageAt(this.wave);
     if (t.combatStartTick < 0) t.combatStartTick = this.tick;
     if (dmg <= 0) {
       if (!dot && this.tick - t.lastSparkTick >= SPARK_COOLDOWN * TICK_HZ) {

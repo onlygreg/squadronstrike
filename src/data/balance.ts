@@ -16,7 +16,16 @@ export const RADIUS: Record<1 | 2 | 3, number> = { 1: 0.35, 2: 0.45, 3: 0.9 };
 
 export const PREP_TIME = 20;
 export const WAVE_INTERVAL = 20;
-export const UNIT_CAP = 200;
+export const UNIT_CAP = 400;
+/**
+ * [Phase 2b] Mass battles: units hit each other for only this share of normal damage (Bastions, turrets and the
+ * Bastion's own hits are unchanged), so units survive their fights and both armies pile up wave after wave.
+ */
+export const COMBAT = { unitDamage: 0.1, rampFrom: 17, rampStep: 0.1 };
+/** Unit-vs-unit damage share at a wave: low while armies build up, then rising each wave (the late-game clash). */
+export function unitDamageAt(wave: number): number {
+  return Math.min(1, COMBAT.unitDamage + Math.max(0, wave - COMBAT.rampFrom) * COMBAT.rampStep);
+}
 
 export const DAMAGE_TABLE: Record<DamageType, Record<Body, number>> = {
   pierce: { light: 1.5, heavy: 0.75, ethereal: 1.0 },

@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { BASTION, DAMAGE_TABLE } from '../src/data/balance';
 import { T_BASTION } from '../src/sim/unit';
+import { COMBAT, UNIT_CAP, unitDamageAt } from '../src/data/balance';
+import { SAVED } from './helpers';
 import { newSim, run } from './helpers';
 
 describe('damage table', () => {
@@ -144,13 +146,30 @@ describe('spawn cells', () => {
     expect(mine.x).toBeCloseTo(3.5, 1); // within the small seeded spawn jitter
     expect(mine.y).toBeCloseTo(11.5, 1);
   });
-  it('respects the 200 unit cap: back rows skip', () => {
+  it('respects the unit cap: back rows skip', () => {
     const sim = newSim();
-    for (let i = 0; i < 199; i++) sim.spawnAt(0, 'testDummy', 1 + (i % 6), 20);
+    for (let i = 0; i < UNIT_CAP - 1; i++) sim.spawnAt(0, 'testDummy', 1 + (i % 6), 20);
     sim.placeCard(0, 'rivetjack', 0, 1);
     sim.placeCard(0, 'mossling', 0, 5);
     sim.spawnWave();
-    expect(sim.livingCount(0)).toBe(200);
+    expect(sim.livingCount(0)).toBe(UNIT_CAP);
     expect(sim.sides[0].skipped.length).toBe(1);
+  });
+});
+
+describe('mass battles (Phase 2b)', () => {
+  it('units deal reduced damage to each other early, rising to full in the late game', () => {
+    COMBAT.unitDamage = SAVED.unitDamage;
+    onTestFinished(() => { COMBAT.unitDamage = 1; });
+    expect(unitDamageAt(1)).toBeCloseTo(SAVED.unitDamage);
+    expect(unitDamageAt(COMBAT.rampFrom)).toBeCloseTo(SAVED.unitDamage);
+    expect(unitDamageAt(COMBAT.rampFrom + 2)).toBeCloseTo(SAVED.unitDamage + 2 * COMBAT.rampStep);
+    expect(unitDamageAt(200)).toBe(1);
+    const sim = newSim();
+    const a = sim.spawnAt(0, 'ticker', 4, 20);
+    const t = sim.spawnAt(1, 'testDummy', 4, 23);
+    const full = sim.hitDamage(a.def.attack!.damage * a.dmgMult, 'pierce', t);
+    sim.damage(a, t, a.def.attack!.damage * a.dmgMult, 'pierce', false);
+    expect(t.maxHp - t.hp).toBeCloseTo(full * unitDamageAt(sim.wave));
   });
 });

@@ -212,12 +212,12 @@ Heroes:
 internal ids unchanged): cog = Iron Division, bloom = Rapid
 Response, gloam = Spectre Systems. Resonance and Triad are
 removed: each army keeps exactly one fixed trait.
-- Iron Division, Heavy Plating: +1 armour; armour upgrades cost
-  25% less.
-- Rapid Response, Field Medicine: heal 2.5% max HP per second
+- Iron Division, Heavy Plating: +2 armour and +20% HP; armour
+  upgrades cost 25% less. [Phase 2a balance: was +1 armour]
+- Rapid Response, Field Medicine: heal 3% max HP per second [was 2.5%]
   after 3 s without taking damage.
 - Spectre Systems, Active Camo: spawn camouflaged until the first
-  attack; that first strike deals +100%.
+  attack; that first strike deals +75%. [Phase 2a balance]
 The text below is the old Phase 1 rule, kept for reference (code
 behind RULES.resonance / RULES.triad, used only by legacy tests).
 
@@ -661,6 +661,9 @@ Greg chose "three modern armies" and approved the rule cuts.
 - Removed: Resonance, Triad, Beacon (see sections 5 and 7).
 - Art: animated rigs (6 walk frames, aim, fire with muzzle flash,
   recoil). Vehicles explode into burning wrecks, soldiers fall,
-  aircraft spin down. Iron Division first; the other two follow.
+  aircraft spin down. All three armies are animated.
+- Balance after the cuts (Phase 2a): Combat Mech 2200 -> 2000 HP,
+  damage 80 -> 70; Strike Drone damage 30 -> 26; Stealth Operative
+  damage 16 -> 14; Breacher Squad 55 -> 62 HP, damage 5 -> 6.
 
 END OF BRIEF

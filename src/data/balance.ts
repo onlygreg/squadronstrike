@@ -101,12 +101,12 @@ export const RESONANCE_THRESHOLDS = [2, 4, 6]; // Phase 2: [3, 6, 9]
 export const TRIAD = { minPerRace: 2, dmg: 0.08, hp: 0.08 };
 
 export const RACE_NUMBERS = {
-  cog: { traitArmour: 1, armourDiscount: 0.25, salvage: 0.05, overclock: 0.1, bulwark: 1 },
+  cog: { traitArmour: 2, traitHp: 0.2, armourDiscount: 0.25, salvage: 0.05, overclock: 0.1, bulwark: 1 },
   bloom: {
-    regrowPct: 0.025, regrowDelay: 3, sporeBurstRadius: 2, sporeBurstTime: 4,
+    regrowPct: 0.03, regrowDelay: 3, sporeBurstRadius: 2, sporeBurstTime: 4,
     seedfallChance: 0.3, overgrowthMult: 0.5,
   },
-  gloam: { ambush: 1.0, nightfall: 1.5, nightfallStun: 0.5, reveil: 4 },
+  gloam: { ambush: 0.75, nightfall: 1.5, nightfallStun: 0.5, reveil: 4 },
 };
 
 export const SPROUT = { hp: 40, damage: 6, interval: 1.0, life: 12 };

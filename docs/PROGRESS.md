@@ -29,4 +29,4 @@ Phase 1 milestones (section 13 of the brief).
 - [x] Rename 18 units and 3 armies; rule cuts (Resonance, Triad, Beacon).
 - [x] Animated rigs for Iron Division; new death effects.
 - [x] Rigs for Rapid Response and Spectre Systems; shop icons use the new art.
-- [ ] Balance re-run after the cuts.
+- [x] Balance re-run after the cuts (armies 46–55%, median match 6.8 min).

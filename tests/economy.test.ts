@@ -1,4 +1,4 @@
-import { BASTION } from '../src/data/balance';
+import { BASTION, RACE_NUMBERS } from '../src/data/balance';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { Bot } from '../src/ai/bot';
 import { UNIT_BY_ID } from '../src/data/units';
@@ -6,6 +6,8 @@ import { bounty, fmt, heroUpgradeCost, investCost, upgradeCost, waveIncome } fro
 import { spawnCenter } from '../src/sim/grid';
 import { Sim } from '../src/sim/world';
 import { newSim, run, legacyRules } from './helpers';
+
+const IRON_HP = 1 + RACE_NUMBERS.cog.traitHp;
 
 describe('grid to spawn mapping', () => {
   it('row 1 is the front line, 1:1 onto the 10 rows in front of the Bastion', () => {
@@ -66,7 +68,7 @@ describe('Resonance and Triad', () => {
     for (const [i, id] of ['rivetjack', 'ticker', 'searchlight', 'sootSapper', 'gatling', 'anvil'].entries()) sim.placeCard(0, id, i, 9);
     sim.spawnWave();
     const rj = sim.units.find((u) => u.def.id === 'rivetjack')!;
-    expect(rj.armour).toBe(1 + 1 + 1); // heavy + Riveted + Bulwark
+    expect(rj.armour).toBe(1 + RACE_NUMBERS.cog.traitArmour + 1); // heavy + Heavy Plating + Bulwark
     expect(rj.spdBonus).toBeCloseTo(0.1);
   });
 });
@@ -79,7 +81,7 @@ describe('upgrades', () => {
     sim.buyUpgrade(0, 'ticker', 'hp', 2);
     const t = sim.spawnAt(0, 'ticker', 4, 10);
     expect(t.dmgMult).toBeCloseTo(1.3);
-    expect(t.maxHp).toBeCloseTo(125 * 1.2);
+    expect(t.maxHp).toBeCloseTo(125 * 1.2 * IRON_HP);
     expect(sim.attackInterval(t)).toBeCloseTo(1.0 / 1.5);
   });
   it('apply at once to living units, raising current HP by the same amount', () => {
@@ -87,7 +89,7 @@ describe('upgrades', () => {
     const t = sim.spawnAt(0, 'rivetjack', 4, 10);
     t.hp = 100;
     sim.buyUpgrade(0, 'rivetjack', 'hp', 1);
-    const base = UNIT_BY_ID.rivetjack.hp;
+    const base = UNIT_BY_ID.rivetjack.hp * IRON_HP;
     expect(t.maxHp).toBeCloseTo(base * 1.1);
     expect(t.hp).toBeCloseTo(100 + base * 0.1);
   });
@@ -134,14 +136,14 @@ describe('heroes', () => {
     const heroes = () => sim.units.filter((u) => u.isHero && u.alive);
     expect(heroes().length).toBe(1);
     const h = heroes()[0];
-    expect(h.maxHp).toBeCloseTo(UNIT_BY_ID.rivetjack.hp * 2); // +100%
-    expect(h.armour).toBe(1 + 1 + 3); // heavy + Riveted + hero
+    expect(h.maxHp).toBeCloseTo(UNIT_BY_ID.rivetjack.hp * IRON_HP * 2); // +100%
+    expect(h.armour).toBe(1 + RACE_NUMBERS.cog.traitArmour + 3); // heavy + Heavy Plating + hero
     h.y = 20;
     h.hp = 100;
     sim.spawnWave();
     expect(heroes().length).toBe(1);
     expect(h.y).toBe(20);
-    expect(h.hp).toBeCloseTo(100 + UNIT_BY_ID.rivetjack.hp * 2 * 0.5); // heals 50%
+    expect(h.hp).toBeCloseTo(100 + UNIT_BY_ID.rivetjack.hp * IRON_HP * 2 * 0.5); // heals 50%
     h.hp = 0;
     h.alive = false;
     h.killedBySide = 1;

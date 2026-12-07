@@ -346,7 +346,7 @@ export class Sim {
     const res = s.resonance[d.race];
     const hero = u.isHero ? 1 : 0;
     const oldMax = u.maxHp;
-    const newMax = d.hp * u.packMult * (1 + UPGRADE.pct * levels.hp) * (hero ? HERO.hpMult : 1) * (1 + TRIAD.hp * triad);
+    const newMax = d.hp * u.packMult * (1 + UPGRADE.pct * levels.hp) * (hero ? HERO.hpMult : 1) * (1 + TRIAD.hp * triad) * (d.race === 'cog' && !u.summoned ? 1 + RACE_NUMBERS.cog.traitHp : 1);
     u.maxHp = newMax;
     if (oldMax <= 0) u.hp = newMax;
     else if (newMax > oldMax) u.hp += newMax - oldMax;

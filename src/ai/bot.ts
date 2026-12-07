@@ -35,7 +35,7 @@ const ROLE_ROWS: Record<Role, number[]> = {
 
 const PERSONALITY_WEIGHT: Record<Personality, (d: UnitDef) => number> = {
   Balanced: () => 1,
-  Swarm: (d) => (d.tier === 1 ? 2.2 : d.tier === 2 ? 0.6 : 0.3) * (d.pack > 1 ? 1.8 : 1),
+  Swarm: (d) => (d.tier === 1 ? 2.0 : d.tier === 2 ? 1.0 : 0.5) * (d.pack > 1 ? 1.8 : 1),
   Fortress: (d) => (d.body === 'heavy' ? 1.6 : 0.7) * (ROLE[d.id] === 'tank' ? 1.3 : 1),
   Sky: (d) => (d.flying ? 1.8 : d.attack && d.attack.hits !== 'G' ? 1.1 : 0.7),
   Shadow: (d) => (d.permCloak ? 1.3 : 1),
@@ -139,7 +139,7 @@ export class Bot {
     // army clearly smaller than the enemy's: keep buying cards instead of saving
     const gridValue = (cards: typeof s.cards) => cards.reduce((v, c) => v + UNIT_BY_ID[c.typeId].cost, 0);
     const behind = gridValue(s.cards) < 0.75 * gridValue(foe.cards);
-    const techDue = (tier: 2 | 3) => (tier === 2 ? 5 : 10) + (diff === 'Easy' ? 4 : 0) + (this.personality === 'Swarm' ? 2 : 0) - 1;
+    const techDue = (tier: 2 | 3) => (tier === 2 ? 5 : 10) + (diff === 'Easy' ? 4 : 0) + (this.personality === 'Swarm' ? 1 : 0) - 1;
     const t = sim.techAvailable(this.side);
     if (t && t.ready && !losing && wave >= techDue(t.tier) && s.gold >= t.cost) sim.buyTech(this.side);
     // savings: for the next tech tier when it is close, then for the first Tier III cards

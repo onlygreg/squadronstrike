@@ -14,7 +14,7 @@ export const RACES: Record<RaceId, RaceInfo> = {
   cog: {
     id: 'cog', name: 'Iron Division', short: 'Iron',
     colors: { main: '#6f7d3c', accent: '#4a5326', glow: '#ffcc66' },
-    trait: 'Heavy Plating: +1 armour; armour upgrades cost 25% less.',
+    trait: 'Heavy Plating: +2 armour and +20% HP; armour upgrades cost 25% less.',
     resonance: [
       'Salvage: dead Cogwright units refund 5% of their cost.',
       'Overclock: +10% attack speed.',
@@ -28,7 +28,7 @@ export const RACES: Record<RaceId, RaceInfo> = {
   bloom: {
     id: 'bloom', name: 'Rapid Response', short: 'Rapid',
     colors: { main: '#c9a467', accent: '#8a6a3a', glow: '#7dffb0' },
-    trait: 'Field Medicine: heal 2.5% max HP per second after 3 s without taking damage.',
+    trait: 'Field Medicine: heal 3% max HP per second after 3 s without taking damage.',
     resonance: [
       'Spore Burst: dying Bloom units reveal cloaked enemies within 2 cells for 4 s.',
       'Seedfall: 30% of dying Bloom units leave a Sprout.',
@@ -42,7 +42,7 @@ export const RACES: Record<RaceId, RaceInfo> = {
   gloam: {
     id: 'gloam', name: 'Spectre Systems', short: 'Spectre',
     colors: { main: '#3d4654', accent: '#35e0ff', glow: '#35e0ff' },
-    trait: 'Active Camo: spawn camouflaged until the first attack; that first strike deals +100%.',
+    trait: 'Active Camo: spawn camouflaged until the first attack; that first strike deals +75%.',
     resonance: [
       'Ambush Strike: first attack out of cloak deals +100%.',
       'Re-veil: re-cloak after 4 s without attacking or being hit.',

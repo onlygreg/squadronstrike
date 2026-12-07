@@ -1,6 +1,9 @@
+import { RACE_NUMBERS } from '../src/data/balance';
 import { UNIT_BY_ID } from '../src/data/units';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { newSim, run, legacyRules } from './helpers';
+
+const AMB = RACE_NUMBERS.gloam.ambush;
 
 describe('cloak and detection', () => {
   it('cloaked units cannot be targeted without detection', () => {
@@ -83,9 +86,9 @@ describe('Gloam Ambush', () => {
     const t = sim.spawnAt(1, 'testDummy', 4, 23);
     run(sim, 0.05);
     expect(l.cloaked).toBe(false);
-    expect(t.maxHp - t.hp).toBeCloseTo(9 * 0.75 * 2);
+    expect(t.maxHp - t.hp).toBeCloseTo(9 * 0.75 * (1 + AMB));
     run(sim, 1.0);
-    expect(t.maxHp - t.hp).toBeCloseTo(9 * 0.75 * 3); // second hit normal
+    expect(t.maxHp - t.hp).toBeCloseTo(9 * 0.75 * (2 + AMB)); // second hit normal
   });
   it('Hushblade gets Ambush Strike without ever losing cloak', () => {
     const sim = newSim();
@@ -97,10 +100,10 @@ describe('Gloam Ambush', () => {
     run(sim, 0.05);
     expect(hb.cloaked).toBe(true);
     const dmg = UNIT_BY_ID.hushblade.attack!.damage;
-    expect(t.maxHp - t.hp).toBeCloseTo(dmg * 1.5 * 2);
+    expect(t.maxHp - t.hp).toBeCloseTo(dmg * 1.5 * (1 + AMB));
     run(sim, 1.1);
     expect(hb.cloaked).toBe(true);
-    expect(t.maxHp - t.hp).toBeCloseTo(dmg * 1.5 * 3);
+    expect(t.maxHp - t.hp).toBeCloseTo(dmg * 1.5 * (2 + AMB));
   });
   it('Nightfall (III) boosts the strike and stuns (legacy rules)', () => {
     legacyRules(true);
@@ -147,13 +150,13 @@ describe('support leash and artillery', () => {
 });
 
 describe('simplified rules', () => {
-  it('Spectre active camo: first strike +100% with no Resonance counting; no Bulwark, no Triad', () => {
+  it('Spectre active camo: first strike bonus with no Resonance counting; no Bulwark, no Triad', () => {
     const sim = newSim();
     const l = sim.spawnAt(0, 'lantern', 4, 20);
     expect(l.cloaked).toBe(true);
     const t = sim.spawnAt(1, 'testDummy', 4, 23);
     run(sim, 0.05);
-    expect(t.maxHp - t.hp).toBeCloseTo(9 * 0.75 * 2);
+    expect(t.maxHp - t.hp).toBeCloseTo(9 * 0.75 * (1 + AMB));
     sim.placeCard(0, 'rivetjack', 0, 1);
     for (const [i, id] of ['ticker', 'searchlight', 'mossling', 'thornspitter', 'lantern', 'ashmoth'].entries()) sim.placeCard(0, id, i + 1, 3);
     sim.applyResonance();

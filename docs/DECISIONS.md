@@ -242,3 +242,14 @@ rebuilds when a card's affordability changes. Checked with a headless phone test
 - Spectre Systems reads as robotics: dark graphite with cyan lights, laser bolts. Energy damage projectiles and beams
   changed from purple to cyan to match.
 - Shop cards and info icons now use the aim frame of the rig (they still showed the old fantasy pictures).
+
+## Phase 2a: balance after the rule cuts
+
+- Without Resonance, Iron Division dropped to 23% head-to-head (it lost Salvage, Overclock and Bulwark). Folding the
+  old Bulwark into the trait (+2 armour) and adding +20% HP brought it back. Rapid Response's heal went 2.5% -> 3%/s;
+  Spectre's first strike +100% -> +75%, and the Phase 1.5 Spectre buffs were partly undone (Mech, Strike Drone,
+  Stealth Operative). Head-to-head (`tools/race.sh 26`, 416 matches per army): Iron 49%, Rapid 46%, Spectre 55%.
+- Swarm bot fell to 34% (its many cheap types used to collect Resonance and Triad). It now values Tier II/III more and
+  techs one wave sooner: 41%. Other styles (320 matches each): Balanced 62, Champion 49, Fortress 51, Sky 50,
+  Shadow 52. Raising Swarm's invest cap made it worse (30%), so that was not kept.
+- Fast sim: median match 6.8 min, 77% in 6–9 min, first-big-fight winner wins 58%, wave-30 stalls 3%.

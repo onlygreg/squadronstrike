@@ -8,11 +8,11 @@ import { ROLE } from '../ai/bot';
 export const RES = 2;
 export const TEAM = ['#3fb6ff', '#ff4d5e'] as const;
 export const TEAM_HEX = [0x3fb6ff, 0xff4d5e] as const;
-const INK = '#1d1530';
+export const INK = '#1d1530';
 
 type Ctx = CanvasRenderingContext2D;
 
-function canvas(w: number, h: number): [HTMLCanvasElement, Ctx] {
+export function canvas(w: number, h: number): [HTMLCanvasElement, Ctx] {
   const c = document.createElement('canvas');
   c.width = Math.ceil(w);
   c.height = Math.ceil(h);
@@ -22,25 +22,25 @@ function canvas(w: number, h: number): [HTMLCanvasElement, Ctx] {
   return [c, ctx];
 }
 
-function shade(hex: string, k: number): string {
+export function shade(hex: string, k: number): string {
   const n = parseInt(hex.slice(1), 16);
   const f = (v: number) => Math.max(0, Math.min(255, Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k)));
   return `rgb(${f((n >> 16) & 255)},${f((n >> 8) & 255)},${f(n & 255)})`;
 }
 
 /** Fill the current path, then ink it. */
-function ink(ctx: Ctx, fill: string, lw: number) {
+export function ink(ctx: Ctx, fill: string, lw: number) {
   ctx.fillStyle = fill;
   ctx.fill();
   ctx.strokeStyle = INK;
   ctx.lineWidth = lw;
   ctx.stroke();
 }
-function rrect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
+export function rrect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
 }
-function ellipse(ctx: Ctx, x: number, y: number, rx: number, ry: number) {
+export function ellipse(ctx: Ctx, x: number, y: number, rx: number, ry: number) {
   ctx.beginPath();
   ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
 }

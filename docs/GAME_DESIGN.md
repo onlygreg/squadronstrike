@@ -139,7 +139,8 @@ Other rules:
 - Invest: +15 income per wave; costs 100, +25 per purchase.
 - Kill bounty: 8% of the killed unit's cost (packs split it;
   heroes: see section 6).
-- Beacon: capture circle (radius 2.5) at mid-field. Having more
+- [Phase 2a: removed. No Beacon; code kept behind RULES.beacon.]
+  Beacon: capture circle (radius 2.5) at mid-field. Having more
   units inside for 4 s captures it; the holder gets +20 gold per
   wave.
 - Tech: Tier II costs 350 (from wave 3). Tier III costs 750
@@ -207,6 +208,19 @@ Heroes:
   over time, big hitters, control and execute effects.
 
 ## 7. Races
+[Phase 2a] The races are now three modern armies (display names;
+internal ids unchanged): cog = Iron Division, bloom = Rapid
+Response, gloam = Spectre Systems. Resonance and Triad are
+removed: each army keeps exactly one fixed trait.
+- Iron Division, Heavy Plating: +1 armour; armour upgrades cost
+  25% less.
+- Rapid Response, Field Medicine: heal 2.5% max HP per second
+  after 3 s without taking damage.
+- Spectre Systems, Active Camo: spawn camouflaged until the first
+  attack; that first strike deals +100%.
+The text below is the old Phase 1 rule, kept for reference (code
+behind RULES.resonance / RULES.triad, used only by legacy tests).
+
 Anyone can field any mix of races. Each race has a trait on all
 its units, plus Resonance bonuses based on how many DIFFERENT
 unit types of that race are on your grid (copies don't count).
@@ -631,5 +645,22 @@ are in src/data/units.ts and docs/UNITS.md):
 - Mourning Giant HP 1900 → 2200, damage 60 → 80.
 - Phase 1 changes that stay: Rivetjack HP 185, Mossling 55 HP /
   5, Thornspitter HP 140, Truffle Hound HP 430.
+
+## Phase 2a: modern armies (2026-12-07)
+Greg chose "three modern armies" and approved the rule cuts.
+- Units renamed and re-themed, mechanics unchanged (ids kept):
+  Iron Division: Shield Trooper, Rifleman, Recon Drone,
+  Demolition Expert, Autocannon IFV, Main Battle Tank.
+  Rapid Response: Breacher Squad, Ranger, Combat Medic, Mortar
+  Team, K9 Handler, Medevac Gunship.
+  Spectre Systems: Scanner Bot, Quadcopter Pair, Stealth
+  Operative, Strike Drone, EW Jammer, Combat Mech.
+- Display names: bodies light/heavy/ethereal = Infantry / Armour /
+  Robotic; damage pierce/blast/arcane = Ballistic / Explosive /
+  Energy; cloak = Camo, detector = Spotter.
+- Removed: Resonance, Triad, Beacon (see sections 5 and 7).
+- Art: animated rigs (6 walk frames, aim, fire with muzzle flash,
+  recoil). Vehicles explode into burning wrecks, soldiers fall,
+  aircraft spin down. Iron Division first; the other two follow.
 
 END OF BRIEF

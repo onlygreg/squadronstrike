@@ -41,7 +41,7 @@ export const ECON = {
   investStep: 25,
   bountyPct: 0.08,
   sellPct: 0.7,
-  beaconGold: 20,
+  beaconGold: 0, // Beacon removed (RULES.beacon)
   beaconRadius: 2.5,
   beaconCapture: 4,
   tech2Cost: 350,
@@ -110,3 +110,15 @@ export const RACE_NUMBERS = {
 };
 
 export const SPROUT = { hp: 40, damage: 6, interval: 1.0, life: 12 };
+
+/**
+ * Simplified rules (Greg, 7 Dec): no Resonance counting, no Triad, no mid-field Beacon. Each army has one fixed
+ * bonus instead: Iron Division +1 armour (trait), Rapid Response out-of-combat healing (trait), Spectre Systems
+ * active camo whose first strike deals +100% (old Gloam Resonance I, now always on).
+ */
+export const RULES = { resonance: false, triad: false, beacon: false };
+export const FIXED_RES = { cog: 0, bloom: 0, gloam: 1 };
+
+/** Player-facing names for bodies and damage types (modern armies). */
+export const BODY_NAME = { light: 'Infantry', heavy: 'Armour', ethereal: 'Robotic' } as const;
+export const DMG_NAME = { pierce: 'Ballistic', blast: 'Explosive', arcane: 'Energy' } as const;

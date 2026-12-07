@@ -1,11 +1,11 @@
 import { BASTION } from '../src/data/balance';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { Bot } from '../src/ai/bot';
 import { UNIT_BY_ID } from '../src/data/units';
 import { bounty, fmt, heroUpgradeCost, investCost, upgradeCost, waveIncome } from '../src/sim/economy';
 import { spawnCenter } from '../src/sim/grid';
 import { Sim } from '../src/sim/world';
-import { newSim, run } from './helpers';
+import { newSim, run, legacyRules } from './helpers';
 
 describe('grid to spawn mapping', () => {
   it('row 1 is the front line, 1:1 onto the 10 rows in front of the Bastion', () => {
@@ -36,7 +36,9 @@ describe('grid to spawn mapping', () => {
 });
 
 describe('Resonance and Triad', () => {
-  it('counts different types, not copies, and updates only at wave spawn', () => {
+  it('counts different types, not copies, and updates only at wave spawn (legacy rules)', () => {
+    legacyRules(true);
+    onTestFinished(() => legacyRules(false));
     const sim = newSim();
     sim.placeCard(0, 'rivetjack', 0, 1);
     sim.placeCard(0, 'rivetjack', 1, 1);
@@ -48,14 +50,18 @@ describe('Resonance and Triad', () => {
     sim.spawnWave();
     expect(sim.sides[0].resonance.cog).toBe(1);
   });
-  it('thresholds 2/4/6 and Triad needs 2 types of every race', () => {
+  it('thresholds 2/4/6 and Triad needs 2 types of every race (legacy rules)', () => {
+    legacyRules(true);
+    onTestFinished(() => legacyRules(false));
     const r = Sim.resonanceFor(['rivetjack', 'ticker', 'searchlight', 'gatling', 'mossling', 'thornspitter', 'lantern'].map((typeId) => ({ typeId })));
     expect(r.res).toEqual({ cog: 2, bloom: 1, gloam: 0 });
     expect(r.triad).toBe(false);
     const t = Sim.resonanceFor(['rivetjack', 'ticker', 'mossling', 'thornspitter', 'lantern', 'ashmoth'].map((typeId) => ({ typeId })));
     expect(t.triad).toBe(true);
   });
-  it('Riveted, Overclock and Bulwark apply to Cogwright armour and speed', () => {
+  it('Riveted, Overclock and Bulwark apply to Cogwright armour and speed (legacy rules)', () => {
+    legacyRules(true);
+    onTestFinished(() => legacyRules(false));
     const sim = newSim();
     for (const [i, id] of ['rivetjack', 'ticker', 'searchlight', 'sootSapper', 'gatling', 'anvil'].entries()) sim.placeCard(0, id, i, 9);
     sim.spawnWave();
@@ -193,7 +199,9 @@ describe('heroes', () => {
 });
 
 describe('economy', () => {
-  it('income, invest, sell, bounty', () => {
+  it('income, invest, sell, bounty (legacy rules)', () => {
+    legacyRules(true);
+    onTestFinished(() => legacyRules(false));
     expect(waveIncome(1, 0, false)).toBe(108);
     expect(waveIncome(10, 2, true)).toBe(100 + 80 + 30 + 20);
     expect(investCost(0)).toBe(100);

@@ -4,11 +4,11 @@ import { h } from './dom';
 import { saveSettings, settings } from './settings';
 
 const TIPS: Record<string, string> = {
-  waves: '<b>Waves.</b> After 20 s of prep, both sides spawn every 20 s. Each card on your grid spawns a copy of its unit on that exact spot, and the army marches at the enemy Bastion.',
+  waves: '<b>Waves.</b> After 20 s of prep, both sides spawn every 20 s. Each card on your grid spawns a copy of its unit on that exact spot, and the army marches at the enemy base.',
   formation: '<b>Formation.</b> Row 1 is the front line. Everyone moves at the same speed, so row order decides who makes contact first, and empty rows are deliberate delays. Tap a shop card, then tap cells. Drag to move, drag onto the sell zone to sell, long-press for info.',
-  armour: '<b>Armour.</b> Each armour point blocks 1 damage from every hit, so many small hits can do nothing against armour (watch for the metal sparks). Blast and damage over time crack armour.',
+  armour: '<b>Armour.</b> Tanks and vehicles shrug off small bullets (watch for the sparks). Use Explosive weapons, burning ground or big guns against armour.',
   heroes: '<b>Heroes.</b> Long-press a placed card and Promote to Hero (half the card price): double HP and damage, +3 armour, and it never spawns copies. If it survives a wave it heals 50%; if it dies it respawns with the next wave.',
-  cloak: '<b>Cloak & detection.</b> That shimmer is a cloaked enemy. You cannot target it unless a detector (Searchlight Gyro, Truffle Hound, Lantern Bearer) or your Bastion sees it. Splash still hits it.',
+  cloak: '<b>Camouflage.</b> That shimmer is a camouflaged enemy. You cannot target it unless a spotter (Recon Drone, K9 Handler, Scanner Bot) or your base sees it. Splash still hits it.',
 };
 
 export class Tips {

@@ -1,11 +1,11 @@
 import Phaser from 'phaser';
-import { BASTION_DEPTH, ECON, FIELD_H, FIELD_W, HERO, SEARCH } from '../data/balance';
-import { RACES } from '../data/races';
+import { BASTION_DEPTH, FIELD_H, FIELD_W, HERO, SEARCH } from '../data/balance';
 import { UNIT_BY_ID } from '../data/units';
 import type { Controller } from '../game/controller';
 import type { Sim } from '../sim/world';
 import type { Unit } from '../sim/unit';
 import { settings } from '../ui/settings';
+import { buildSheet, FRAMES, hasRig } from './rigs';
 import { sfx } from '../ui/audio';
 import {
   blobShadow, cloudTexture, fortTexture, hillsTexture, powTexture, puffTexture, RES, shotTexture, skyTexture, TEAM_HEX, unitArt,
@@ -28,12 +28,12 @@ const sz = (x: number) => x * DZ;
 const CELL_SCREEN = 42;
 
 interface Proj { img: Phaser.GameObjects.Image; active: boolean; t: number; dur: number; x0: number; y0: number; x1: number; y1: number; arc: number; boom: boolean; spin: boolean }
-interface Fx { img: Phaser.GameObjects.Image; active: boolean; t: number; dur: number; vx: number; vy: number; g: number; s0: number; s1: number; a0: number; rot: number }
+interface Fx { img: Phaser.GameObjects.Image; active: boolean; t: number; dur: number; vx: number; vy: number; g: number; s0: number; s1: number; a0: number; rot: number; floor?: number; rotMax?: number }
 interface Body {
   img: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Image; key: string; seen: number; flashUntil: number; lungeAt: number;
   tag: Phaser.GameObjects.Text | null; top: number; lift: number; scale: number; side: 0 | 1;
 }
-interface Art { key: string; ox: number; oy: number; top: number }
+interface Art { key: string; ox: number; oy: number; top: number; animated: boolean }
 
 const MAX_PROJ = 360;
 const MAX_FX = 320;
@@ -180,21 +180,6 @@ export class BattleScene extends Phaser.Scene {
     g.fillRect(sx(BASTION_DEPTH), -18, 10 * LX, GROUND_FRONT + 30);
     g.fillStyle(TEAM_HEX[1], 0.1);
     g.fillRect(sx(FIELD_H - BASTION_DEPTH - 10), -18, 10 * LX, GROUND_FRONT + 30);
-    // beacon at mid-field: a golden circle on the road and a totem
-    g.fillStyle(0xffd24a, 0.22);
-    g.fillEllipse(sx(FIELD_H / 2), sz(FIELD_W / 2), ECON.beaconRadius * 2 * LX, ECON.beaconRadius * 2 * DZ * 1.6);
-    g.lineStyle(4, 0xe0a020, 0.7);
-    g.strokeEllipse(sx(FIELD_H / 2), sz(FIELD_W / 2), ECON.beaconRadius * 2 * LX, ECON.beaconRadius * 2 * DZ * 1.6);
-    const t = this.add.graphics().setDepth(12);
-    t.fillStyle(0x1d1530, 1);
-    t.fillRoundedRect(sx(FIELD_H / 2) - 9, -150, 18, 140, 6);
-    t.fillStyle(0xffd24a, 1);
-    t.fillRoundedRect(sx(FIELD_H / 2) - 5, -146, 10, 132, 4);
-    t.fillStyle(0x1d1530, 1);
-    t.fillCircle(sx(FIELD_H / 2), -158, 20);
-    t.fillStyle(0xfff1a0, 1);
-    t.fillCircle(sx(FIELD_H / 2), -158, 15);
-
     // forts
     this.add.image(sx(1) - 40, GROUND_FRONT * 0.55, 'fort0').setOrigin(0.5, 1).setScale(1 / RES).setDepth(95);
     this.add.image(sx(FIELD_H - 1) + 40, GROUND_FRONT * 0.55, 'fort1').setOrigin(0.5, 1).setScale(1 / RES).setFlipX(true).setDepth(95);
@@ -255,9 +240,17 @@ export class BattleScene extends Phaser.Scene {
     const key = `s_${typeId}_${side}_${hero ? 1 : 0}`;
     let a = this.arts.get(key);
     if (!a) {
-      const r = unitArt(UNIT_BY_ID[typeId], side, hero);
-      this.textures.addCanvas(key, r.canvas);
-      a = { key, ox: r.ox, oy: r.oy, top: r.top };
+      const def = UNIT_BY_ID[typeId];
+      if (hasRig(typeId)) {
+        const sh = buildSheet(def, side, hero);
+        const tex = this.textures.addCanvas(key, sh.canvas)!;
+        FRAMES.forEach((f, i) => tex.add(f, 0, i * sh.cellW, 0, sh.cellW, sh.cellH));
+        a = { key, ox: sh.ox, oy: sh.oy, top: sh.top, animated: true };
+      } else {
+        const r = unitArt(def, side, hero);
+        this.textures.addCanvas(key, r.canvas);
+        a = { key, ox: r.ox, oy: r.oy, top: r.top, animated: false };
+      }
       this.arts.set(key, a);
     }
     return a;
@@ -426,29 +419,50 @@ export class BattleScene extends Phaser.Scene {
     const x = sx(d.y);
     const y = sz(d.x) - d.lift;
     const def = UNIT_BY_ID[d.typeId];
-    const race = def ? RACES[def.race] : null;
-    const col = race ? Phaser.Display.Color.HexStringToColor(race.colors.main).color : 0xffffff;
-    // the body tumbles back and falls
+    const vehicle = !!def && def.body === 'heavy';
     const c = this.corpses.find((q) => !q.active);
     if (c && !this.lowFx) {
       const a = this.arts.get(d.key)!;
       const fwd = d.side === 0 ? 1 : -1;
       c.active = true;
       c.t = 0;
-      c.dur = 0.75;
-      c.vx = -fwd * (60 + (d.big ? 0 : 40));
-      c.vy = -220;
-      c.g = 900;
       c.s0 = c.s1 = UNIT_SCALE / RES;
       c.a0 = 1;
-      c.rot = -fwd * (d.big ? 2 : 7);
-      c.img.setTexture(d.key).setOrigin(a.ox, a.oy - 0.25).setFlipX(d.side === 1).setPosition(x, y).setScale(UNIT_SCALE / RES).setAlpha(1).setRotation(0).setVisible(true).setDepth(100 + sz(d.x)).setTint(0xffffff);
+      if (d.lift > 0) {
+        // aircraft: spin down to the road trailing smoke
+        c.dur = 1.1; c.vx = fwd * 40; c.vy = 40; c.g = 500; c.rot = fwd * 3; c.floor = y + d.lift; c.rotMax = 1.3;
+      } else if (vehicle) {
+        // wreck: hops on the blast, stays burnt for a moment, then fades
+        c.dur = 1.8; c.vx = 0; c.vy = -90; c.g = 700; c.rot = -fwd * 0.3; c.floor = y; c.rotMax = 0.12;
+      } else {
+        // soldier: knocked back, falls flat
+        c.dur = 1.2; c.vx = -fwd * 50; c.vy = -110; c.g = 700; c.rot = -fwd * 5; c.floor = y; c.rotMax = 1.45;
+      }
+      c.img.setTexture(d.key, a.animated ? 'a0' : undefined).setOrigin(a.ox, a.oy).setFlipX(d.side === 1).setPosition(x, y).setScale(UNIT_SCALE / RES).setAlpha(1).setRotation(0).setVisible(true).setDepth(99 + sz(d.x));
+      if (vehicle || d.lift > 0) c.img.setTint(0x3a3430);
+      else c.img.clearTint();
     }
-    this.spawnFx('pow', x, y - 24, 0, 0, 0, 0.2, d.big ? 0.6 : 0.3, d.big ? 1.1 : 0.55, 1, 0xffffff);
-    const n = this.lowFx ? 2 : d.big ? 8 : 4;
+    if (vehicle || d.lift > 0) {
+      // fireball, black smoke column and flying debris
+      const s = d.big ? 1.4 : 1;
+      this.spawnFx('pow', x, y - 30, 0, 0, 0, 0.3, 0.5 * s, 1.4 * s, 1, 0xffb030);
+      this.spawnFx('pow', x, y - 30, 0, 0, 0, 0.18, 0.3 * s, 0.9 * s, 1, 0xfff1a0);
+      const n = this.lowFx ? 2 : 7;
+      for (let i = 0; i < n; i++) {
+        this.spawnFx('puff', x + (i - n / 2) * 6, y - 30 - i * 4, (i - n / 2) * 8, -60 - i * 12, 0, 1.4, 0.3 * s, 0.9 * s, 0.85, 0x2c2a2a);
+      }
+      if (!this.lowFx) for (let i = 0; i < 6; i++) {
+        const ang = -Math.PI / 2 + (i - 2.5) * 0.45;
+        this.spawnFx('shell', x, y - 30, Math.cos(ang) * 260, Math.sin(ang) * 300, 900, 0.8, 1.2, 1, 1, 0x3a3430, i * 4);
+      }
+      this.addShake(d.big ? 7 : 4);
+      return;
+    }
+    this.spawnFx('pow', x, y - 24, 0, 0, 0, 0.16, 0.2, 0.5, 0.9, 0xffffff);
+    const n = this.lowFx ? 2 : 4;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
-      this.spawnFx('puff', x, y - 20, Math.cos(a) * 80, Math.sin(a) * 50 - 40, 120, 0.5, d.big ? 0.45 : 0.28, 0.08, 1, col);
+      this.spawnFx('puff', x, y - 10, Math.cos(a) * 60, Math.sin(a) * 20 - 20, 0, 0.5, 0.25, 0.5, 0.8, 0xd9c08a);
     }
   }
 
@@ -477,7 +491,7 @@ export class BattleScene extends Phaser.Scene {
         b = this.acquireBody(u, art);
         this.bodies.set(u.id, b);
       } else if (b.key !== art.key) {
-        b.img.setTexture(art.key).setOrigin(art.ox, art.oy);
+        b.img.setTexture(art.key, art.animated ? 'a0' : undefined).setOrigin(art.ox, art.oy);
         b.key = art.key;
         b.top = art.top;
       }
@@ -489,16 +503,26 @@ export class BattleScene extends Phaser.Scene {
       let bob = 0;
       let tilt = 0;
       const ph = time / 95 + u.id * 1.7;
+      const moving = u.state === 'march' || u.state === 'leash';
       if (u.flying) bob = Math.sin(time / 300 + u.id) * 4;
-      else if (u.state === 'march' || u.state === 'leash') {
+      else if (art.animated && moving) bob = -Math.abs(Math.sin(ph)) * 1.5;
+      else if (moving) {
         bob = -Math.abs(Math.sin(ph)) * 4;
         tilt = Math.sin(ph) * 0.07;
       }
       let lunge = 0;
       const lk = (now - b.lungeAt) / 170;
       if (lk >= 0 && lk < 1) {
-        lunge = Math.sin(lk * Math.PI) * 7;
-        tilt += fwd * Math.sin(lk * Math.PI) * 0.12;
+        lunge = Math.sin(lk * Math.PI) * (art.animated ? -2 : 7);
+        if (!art.animated) tilt += fwd * Math.sin(lk * Math.PI) * 0.12;
+      }
+      if (art.animated) {
+        let fr: string;
+        if (lk >= 0 && lk < 0.35) fr = 'a1';
+        else if (lk >= 0 && lk < 1) fr = 'a2';
+        else if (moving) fr = 'w' + (Math.floor(time / 85 + u.id * 2.3) % 6);
+        else fr = 'a0';
+        if (b.img.frame.name !== fr) b.img.setFrame(fr, false, false);
       }
       if (u.state === 'stun') tilt = Math.sin(time / 60) * 0.2;
       const scale = (UNIT_SCALE / RES) * (u.isHero ? HERO.drawScale : 1);
@@ -598,7 +622,13 @@ export class BattleScene extends Phaser.Scene {
       f.vy += f.g * dt;
       f.img.x += f.vx * dt;
       f.img.y += f.vy * dt;
+      if (f.floor !== undefined && f.img.y > f.floor) {
+        f.img.y = f.floor;
+        f.vy = 0;
+        f.vx *= 0.8;
+      }
       f.img.rotation += f.rot * dt;
+      if (f.rotMax !== undefined && Math.abs(f.img.rotation) > f.rotMax) f.img.rotation = Math.sign(f.img.rotation) * f.rotMax;
       f.img.setScale(f.s0 + (f.s1 - f.s0) * k);
       f.img.setAlpha(f.a0 * (k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4));
     }
@@ -684,11 +714,11 @@ export class BattleScene extends Phaser.Scene {
     let b = this.bodyPool.pop();
     if (!b) {
       b = {
-        img: this.add.image(0, 0, art.key), shadow: this.add.image(0, 0, 'shadow').setDepth(50),
+        img: this.add.image(0, 0, art.key, art.animated ? 'a0' : undefined), shadow: this.add.image(0, 0, 'shadow').setDepth(50),
         key: art.key, seen: 0, flashUntil: 0, lungeAt: -1e9, tag: null, top: art.top, lift: 0, scale: 1, side: u.side,
       };
     } else {
-      b.img.setTexture(art.key).setVisible(true);
+      b.img.setTexture(art.key, art.animated ? 'a0' : undefined).setVisible(true);
       b.shadow.setVisible(true);
       b.key = art.key;
     }

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { newSim, run } from './helpers';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { newSim, run, legacyRules } from './helpers';
 
 describe('Phase 1 abilities', () => {
   it('Wind-Up: every 4th shot deals double', () => {
@@ -67,7 +67,9 @@ describe('Phase 1 abilities', () => {
     expect(e2.hp).toBeLessThan(e2.maxHp);
     expect(ally.hp).toBeGreaterThanOrEqual(140);
   });
-  it('Seedfall, Spore Burst and Salvage trigger on death', () => {
+  it('Seedfall, Spore Burst and Salvage trigger on death (legacy rules)', () => {
+    legacyRules(true);
+    onTestFinished(() => legacyRules(false));
     const sim = newSim(3);
     for (const [i, id] of ['mossling', 'thornspitter', 'sapTender', 'sporelobber', 'rivetjack', 'ticker'].entries()) sim.placeCard(0, id, i, 9);
     sim.applyResonance();
@@ -116,7 +118,9 @@ describe('Phase 1 abilities', () => {
 });
 
 describe('Beacon', () => {
-  it('more units inside for 4 s captures it and pays +20 per wave', () => {
+  it('more units inside for 4 s captures it and pays +20 per wave (legacy rules)', () => {
+    legacyRules(true);
+    onTestFinished(() => legacyRules(false));
     const sim = newSim();
     for (let i = 0; i < 3; i++) {
       const u = sim.spawnAt(0, 'sapTender', 3 + i * 0.8, 22);

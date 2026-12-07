@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import { DIFFICULTIES, type Difficulty } from '../ai/bot';
-import { BASTION, DAMAGE_TABLE, BASE_ARMOUR, T3_ARMOUR_BONUS, RACE_NUMBERS, UPGRADE, HERO } from '../data/balance';
+import { BASTION, BODY_NAME, DMG_NAME, DAMAGE_TABLE, BASE_ARMOUR, T3_ARMOUR_BONUS, RACE_NUMBERS, UPGRADE, HERO } from '../data/balance';
 import { RACES } from '../data/races';
-import { UNIT_BY_ID, unitTags } from '../data/units';
+import { TAG_LABEL, UNIT_BY_ID, unitTags } from '../data/units';
 import type { Body } from '../data/types';
 import { Controller } from '../game/controller';
 import { BattleScene } from '../render/BattleScene';
@@ -93,7 +93,7 @@ export class App {
         h('button', { class: settings.shake ? 'on' : '', onclick: (e: Event) => { settings.shake = !settings.shake; saveSettings(); (e.target as HTMLElement).classList.toggle('on', settings.shake); } }, 'Screen shake'),
         h('button', { class: settings.fps ? 'on' : '', onclick: (e: Event) => { settings.fps = !settings.fps; saveSettings(); setFpsCounter(settings.fps); (e.target as HTMLElement).classList.toggle('on', settings.fps); } }, 'FPS counter'),
         h('button', { onclick: () => { settings.tipsSeen = {}; saveSettings(); toast('Tips will show again'); } }, 'Reset tips')),
-      h('div', { class: 'howto', html: `<b>How to play.</b> Buy unit cards and place them on your 8×10 grid. Every 20 s, each card spawns its unit on that spot and the army marches at the enemy Bastion. Row 1 is your front line. Destroy the enemy Bastion to win.` }),
+      h('div', { class: 'howto', html: `<b>How to play.</b> Buy unit cards and place them on your 8×10 grid. Every 20 s, each card spawns its unit on that spot and the army marches at the enemy base. Row 1 is your front line. Destroy the enemy base to win.` }),
     );
     this.ui.append(menu);
   }
@@ -288,12 +288,12 @@ export class App {
       h('div', { class: 'statgrid', style: { marginTop: '8px' } },
         h('div', {}, h('b', {}, 'HP'), fmt(hp) + (d.pack > 1 && !hero ? ` ×${d.pack}` : '')),
         h('div', {}, h('b', {}, 'Armour'), String(armour)),
-        h('div', {}, h('b', {}, 'Body'), cap(d.body) + (d.flying ? ', flying' : '')),
-        a ? h('div', {}, h('b', {}, 'Damage'), `${fmt(a.damage * dmgMult)} ${cap(a.type)}`) : h('div', {}, h('b', {}, 'Attack'), 'none'),
+        h('div', {}, h('b', {}, 'Body'), BODY_NAME[d.body] + (d.flying ? ', aircraft' : '')),
+        a ? h('div', {}, h('b', {}, 'Damage'), `${fmt(a.damage * dmgMult)} ${DMG_NAME[a.type]}`) : h('div', {}, h('b', {}, 'Attack'), 'none'),
         a ? h('div', {}, h('b', {}, 'Every'), `${(a.interval / (1 + spd)).toFixed(2)} s`) : null,
         a ? h('div', {}, h('b', {}, 'Range'), `${a.range <= 0.3 ? 'melee' : a.range}${a.minRange ? ` (min ${a.minRange})` : ''} · ${a.hits === 'GA' ? 'G+A' : a.hits}`) : null,
       ),
-      h('div', { class: 'tags' }, ...unitTags(d).map((t) => h('span', { class: 'chip' }, t)), d.detector ? h('span', { class: 'chip' }, `detect ${d.detector}`) : null),
+      h('div', { class: 'tags' }, ...unitTags(d).map((t) => h('span', { class: 'chip' }, TAG_LABEL[t] ?? t)), d.detector ? h('span', { class: 'chip' }, `spots ${d.detector}`) : null),
       h('div', { class: 'ability' }, d.abilityText || 'No special ability.', h('div', { class: 'sub', style: { marginTop: '4px' } }, `Trait: ${race.trait}`)),
     );
     if (a) {
@@ -302,7 +302,7 @@ export class App {
       const bodies: Body[] = ['light', 'heavy', 'ethereal'];
       const vals = bodies.map((b) => Math.max(0, a.damage * dmgMult * DAMAGE_TABLE[a.type][b] - BASE_ARMOUR[b]));
       const mx = Math.max(...vals, 1);
-      bodies.forEach((b, i) => chart.append(h('span', {}, cap(b)), h('i', { style: { width: `${(vals[i] / mx) * 100}%` } }), h('span', {}, fmt(vals[i]))));
+      bodies.forEach((b, i) => chart.append(h('span', {}, BODY_NAME[b]), h('i', { style: { width: `${(vals[i] / mx) * 100}%` } }), h('span', {}, fmt(vals[i]))));
       m.append(chart);
     }
     m.append(h('div', { class: 'sub', style: { marginTop: '6px' } }, 'Mastery: unlocks in Phase 2.'));
@@ -384,7 +384,7 @@ export class App {
           r.ok ? (sfx.buy(), toast(`Tier ${t.tier === 2 ? 'II' : 'III'} unlocked`)) : (sfx.error(), toast(r.reason ?? ''));
         } }, `Unlock Tier ${t.tier === 2 ? 'II' : 'III'} · ${t.cost}g${t.ready ? '' : ` (${t.reason})`}`)));
       } else m.append(h('div', {}, 'All tiers unlocked.'));
-      m.append(h('h3', {}, 'Economy'), h('div', { class: 'sub' }, `Invested ${s.investCount}× (+${s.investCount * 15}/wave). Beacon holder: ${sim.beaconHolder === -1 ? 'nobody' : sim.beaconHolder === 0 ? 'you (+20/wave)' : 'enemy'}.`));
+      m.append(h('h3', {}, 'Economy'), h('div', { class: 'sub' }, `Invested ${s.investCount}× (+${s.investCount * 15}/wave).`));
       m.append(h('div', { class: 'btnrow' }, h('button', { onclick: () => this.closeModal() }, 'Close')));
     });
   }

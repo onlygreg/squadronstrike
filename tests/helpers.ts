@@ -26,3 +26,12 @@ export function run(sim: Sim, seconds: number): void {
   const n = Math.round(seconds * 20);
   for (let i = 0; i < n; i++) sim.step();
 }
+
+import { ECON, RULES } from '../src/data/balance';
+/** Switch the pre-simplification rules (Resonance, Triad, Beacon) back on for the tests that cover that code. */
+export function legacyRules(on: boolean): void {
+  RULES.resonance = on;
+  RULES.triad = on;
+  RULES.beacon = on;
+  ECON.beaconGold = on ? 20 : 0;
+}

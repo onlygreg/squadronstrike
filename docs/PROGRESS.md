@@ -24,3 +24,9 @@ Phase 1 milestones (section 13 of the brief).
 - 2026-12-06: median match 6.9 min (63% in 6–9), first-big-fight winner wins 63%, Tier III units in 98% of matches.
   Open: ~6% of matches reach wave 30 (spawn push stalls full grids); Balanced bot ~59%; scripted counters still mostly
   0%/100% because fixed formations are deterministic. Quick tuning tools: `tools/pers.sh`, `tools/race.sh`.
+
+## Phase 2a: modern armies
+- [x] Rename 18 units and 3 armies; rule cuts (Resonance, Triad, Beacon).
+- [x] Animated rigs for Iron Division; new death effects.
+- [ ] Rigs for Rapid Response and Spectre Systems.
+- [ ] Balance re-run after the cuts.

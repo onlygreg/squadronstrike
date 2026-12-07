@@ -214,3 +214,19 @@ button which was then replaced never registered, so buttons often seemed not to 
 `patch()` in `src/ui/dom.ts` updates those elements in place (same DOM nodes, new text/handlers), and the shop only
 rebuilds when a card's affordability changes. Checked with a headless phone test: 12/12 slow taps on Formation/✕ and
 3/3 card placements work at 4× speed; with the old code the ✕ button was detached mid-tap.
+
+## Phase 2a: three modern armies (first look)
+
+- Greg found the game confusing and asked for recognisable modern-war units, a modern cartoon look and better
+  animation. He picked option B of FACTIONS_PROPOSAL.md (three modern armies) and approved the rule cuts.
+- Renamed rather than redesigned: every unit keeps its id, stats and ability, so Phase 1.5 balance and all tests carry
+  over. Only names, ability texts, tags and art change.
+- Rule cuts are switches in `RULES` (balance.ts), all off. Spectre Systems keeps a fixed first-strike bonus
+  (`FIXED_RES`), so camo still matters without counting unit types. Old tests run with `legacyRules(true)`.
+- Animation: units are drawn as small code rigs baked into 9-frame strips (`src/render/rigs.ts`): 6 walk frames,
+  aim, fire (muzzle flash), recoil. The scene picks the frame from the unit state and its last shot. Units without a
+  rig still use the old single picture, so armies can be converted one at a time. Iron Division is done first so Greg
+  can judge the look before the other 12 units are drawn.
+- Deaths: vehicles and aircraft become dark wrecks with a fireball, smoke column and debris; soldiers fall flat on the
+  road (corpses now land on a floor instead of falling off screen). The Beacon circle and totem are gone.
+- Open: balance has not been re-run since the cuts (Spectre lost re-veil and nightfall; Iron lost bulwark/overclock).

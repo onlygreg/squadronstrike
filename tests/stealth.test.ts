@@ -1,6 +1,6 @@
 import { UNIT_BY_ID } from '../src/data/units';
-import { describe, expect, it } from 'vitest';
-import { newSim, run } from './helpers';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { newSim, run, legacyRules } from './helpers';
 
 describe('cloak and detection', () => {
   it('cloaked units cannot be targeted without detection', () => {
@@ -102,7 +102,9 @@ describe('Gloam Ambush', () => {
     expect(hb.cloaked).toBe(true);
     expect(t.maxHp - t.hp).toBeCloseTo(dmg * 1.5 * 3);
   });
-  it('Nightfall (III) boosts the strike and stuns', () => {
+  it('Nightfall (III) boosts the strike and stuns (legacy rules)', () => {
+    legacyRules(true);
+    onTestFinished(() => legacyRules(false));
     const sim = newSim();
     for (const [i, id] of ['lantern', 'ashmoth', 'hushblade', 'duskwing', 'lampSnuffer', 'mourningGiant'].entries()) sim.placeCard(0, id, i, 6);
     sim.applyResonance();
@@ -141,5 +143,21 @@ describe('support leash and artillery', () => {
     expect(t.hp).toBe(t.maxHp);
     expect(sl.state).toBe('hold');
     expect(sl.y).toBeGreaterThanOrEqual(y0 - 0.2);
+  });
+});
+
+describe('simplified rules', () => {
+  it('Spectre active camo: first strike +100% with no Resonance counting; no Bulwark, no Triad', () => {
+    const sim = newSim();
+    const l = sim.spawnAt(0, 'lantern', 4, 20);
+    expect(l.cloaked).toBe(true);
+    const t = sim.spawnAt(1, 'testDummy', 4, 23);
+    run(sim, 0.05);
+    expect(t.maxHp - t.hp).toBeCloseTo(9 * 0.75 * 2);
+    sim.placeCard(0, 'rivetjack', 0, 1);
+    for (const [i, id] of ['ticker', 'searchlight', 'mossling', 'thornspitter', 'lantern', 'ashmoth'].entries()) sim.placeCard(0, id, i + 1, 3);
+    sim.applyResonance();
+    expect(sim.sides[0].resonance).toEqual({ cog: 0, bloom: 0, gloam: 1 });
+    expect(sim.sides[0].triad).toBe(false);
   });
 });

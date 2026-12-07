@@ -2,6 +2,7 @@ import {
   AURA_EVERY, BASTION, DEFENCE, BASTION_DEPTH, CC_IMMUNITY, DAMAGE_TABLE, BASE_ARMOUR, DT, ECON, FIELD_H, FIELD_W,
   GRID_ROWS, HERO, LEASH_GAP, MOVE_SPEED, PREP_TIME, RACE_NUMBERS, RADIUS, RESONANCE_THRESHOLDS, SEARCH,
   SPARK_COOLDOWN, SPROUT, STALEMATE_TIME, T3_ARMOUR_BONUS, TICK_HZ, TRIAD, UNIT_CAP, UPGRADE, WAVE_INTERVAL,
+  RULES, FIXED_RES,
 } from '../data/balance';
 import { RACES, RACE_IDS } from '../data/races';
 import { SPROUT_DEF, UNIT_BY_ID } from '../data/units';
@@ -149,7 +150,7 @@ export class Sim {
   private makeSide(side: 0 | 1, incomeMult: number): SideState {
     return {
       side, gold: ECON.startGold, investCount: 0, tech: this.lab ? 3 : 1, cards: [], upgrades: {},
-      bastionHp: BASTION.hp, turretCd: 0, resonance: { cog: 0, bloom: 0, gloam: 0 }, triad: false,
+      bastionHp: BASTION.hp, turretCd: 0, resonance: RULES.resonance ? { cog: 0, bloom: 0, gloam: 0 } : { ...FIXED_RES }, triad: false,
       lastSpawn: [], skipped: [], incomeMult,
       stats: { damage: {}, goldEarned: 0, kills: 0, spawned: {}, bodies: {}, deaths: {}, invested: {} },
     };
@@ -327,6 +328,8 @@ export class Sim {
       res[r] = lvl;
       if (n < TRIAD.minPerRace) triad = false;
     }
+    if (!RULES.resonance) Object.assign(res, FIXED_RES);
+    if (!RULES.triad) triad = false;
     return { res, counts, triad };
   }
 
@@ -660,7 +663,12 @@ export class Sim {
         if (e.alive && e.side !== z.side && dist2xy(e.x, e.y, z.x, z.y) <= (z.r + e.r) * (z.r + e.r)) e.detected = true;
       }
     }
-    // Beacon
+    // Beacon (removed in the simplified rules)
+    if (RULES.beacon) this.updateBeacon();
+  }
+
+  private updateBeacon(): void {
+    const units = this.units;
     const bx = FIELD_W / 2;
     const by = FIELD_H / 2;
     const br = ECON.beaconRadius;

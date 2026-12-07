@@ -12,19 +12,19 @@ import { iconUrl } from './icons';
 
 const FILTERS: { id: string; label: string; test: (d: UnitDef) => boolean }[] = [
   { id: 'all', label: 'All', test: () => true },
-  { id: 'cog', label: 'Cogwright', test: (d) => d.race === 'cog' },
-  { id: 'bloom', label: 'Bloom', test: (d) => d.race === 'bloom' },
-  { id: 'gloam', label: 'Gloam', test: (d) => d.race === 'gloam' },
+  { id: 'cog', label: 'Iron', test: (d) => d.race === 'cog' },
+  { id: 'bloom', label: 'Rapid', test: (d) => d.race === 'bloom' },
+  { id: 'gloam', label: 'Spectre', test: (d) => d.race === 'gloam' },
   { id: 't1', label: 'T1', test: (d) => d.tier === 1 },
   { id: 't2', label: 'T2', test: (d) => d.tier === 2 },
   { id: 't3', label: 'T3', test: (d) => d.tier === 3 },
-  { id: 'flying', label: 'Flying', test: (d) => unitTags(d).includes('flying') },
-  { id: 'cloaked', label: 'Cloaked', test: (d) => unitTags(d).includes('cloaked') },
-  { id: 'detector', label: 'Detector', test: (d) => unitTags(d).includes('detector') },
+  { id: 'flying', label: 'Aircraft', test: (d) => unitTags(d).includes('flying') },
+  { id: 'cloaked', label: 'Camo', test: (d) => unitTags(d).includes('cloaked') },
+  { id: 'detector', label: 'Spotter', test: (d) => unitTags(d).includes('detector') },
   { id: 'antiair', label: 'Anti-air', test: (d) => unitTags(d).includes('antiair') },
   { id: 'splash', label: 'Splash', test: (d) => unitTags(d).includes('splash') },
   { id: 'support', label: 'Support', test: (d) => unitTags(d).includes('support') },
-  { id: 'pack', label: 'Pack', test: (d) => unitTags(d).includes('pack') },
+  { id: 'pack', label: 'Squads', test: (d) => unitTags(d).includes('pack') },
 ];
 
 const LONG_PRESS = 450;
@@ -154,7 +154,8 @@ export class Sheet {
       extra.push(h('span', { class: 'placing' }, `Placing ${d.name}: tap cells`),
         h('button', { style: { minHeight: '32px' }, onclick: () => { this.selected = null; this.render(); } }, 'Done'));
     }
-    patch(this.head, timer, goldEl, tabs, close, chips, saveBtn, ...extra);
+    void chips; // Resonance/Triad chips removed with the simplified rules
+    patch(this.head, timer, goldEl, tabs, close, saveBtn, ...extra);
   }
 
   private setTab(t: 'mine' | 'enemy') {

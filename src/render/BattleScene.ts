@@ -8,8 +8,9 @@ import { settings } from '../ui/settings';
 import { buildSheet, FRAMES, hasRig } from './rigs';
 import { sfx } from '../ui/audio';
 import {
-  blobShadow, cloudTexture, fortTexture, hillsTexture, powTexture, puffTexture, RES, shotTexture, skyTexture, TEAM_HEX, unitArt,
+  blobShadow, cloudTexture, powTexture, puffTexture, RES, shotTexture, TEAM_HEX, unitArt,
 } from './sideArt';
+import { backlineTexture, bunkerTexture, craterTexture, frontlineTexture, skylineTexture, smokeColumnTexture, warSkyTexture } from './warScene';
 
 // Side view: the lane (sim y) runs left → right, side 0's Bastion on the left.
 // The field's width (sim x, 8 columns) becomes depth: column 0 at the back, column 7 at the front.
@@ -89,12 +90,16 @@ export class BattleScene extends Phaser.Scene {
 
   create() {
     const tex = this.textures;
-    tex.addCanvas('sky', skyTexture());
-    tex.addCanvas('hillsFar', hillsTexture('#9fc7e8', 150, 70, 1.3));
-    tex.addCanvas('hillsMid', hillsTexture('#7cc36a', 210, 50, 4.1));
+    tex.addCanvas('sky', warSkyTexture());
+    tex.addCanvas('hillsFar', skylineTexture('#8c93a3', 120, 5, false));
+    tex.addCanvas('hillsMid', skylineTexture('#76706a', 200, 9, true));
+    tex.addCanvas('smoke', smokeColumnTexture());
+    tex.addCanvas('frontline', frontlineTexture());
+    tex.addCanvas('backline', backlineTexture());
+    tex.addCanvas('crater', craterTexture());
     tex.addCanvas('cloud', cloudTexture());
-    tex.addCanvas('fort0', fortTexture(0));
-    tex.addCanvas('fort1', fortTexture(1));
+    tex.addCanvas('fort0', bunkerTexture(0));
+    tex.addCanvas('fort1', bunkerTexture(1));
     tex.addCanvas('shadow', blobShadow());
     tex.addCanvas('pow', powTexture());
     tex.addCanvas('puff', puffTexture());
@@ -122,7 +127,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     const cam = this.cameras.main;
-    cam.setBackgroundColor('#8fd0ff');
+    cam.setBackgroundColor('#a3a3a8');
     this.input.addPointer(1);
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.onDown(p));
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.onMove(p));
@@ -142,38 +147,56 @@ export class BattleScene extends Phaser.Scene {
     const span = L + 6000;
     this.add.image(-3000, -3200, 'sky').setOrigin(0, 0).setDisplaySize(span, 3200 + 120).setDepth(0);
     for (let i = 0; i < 9; i++) {
-      const img = this.add.image(-600 + i * 380, -330 - ((i * 71) % 5) * 45, 'cloud').setDepth(1).setScrollFactor(0.2, 1).setAlpha(0.95);
-      img.setScale(0.7 + ((i * 37) % 10) / 20);
+      const img = this.add.image(-600 + i * 380, -360 - ((i * 71) % 5) * 45, 'cloud').setDepth(1).setScrollFactor(0.2, 1).setAlpha(0.55).setTint(0x9a948e);
+      img.setScale(0.9 + ((i * 37) % 10) / 15, 0.6 + ((i * 37) % 10) / 30);
       this.clouds.push({ img, v: 4 + ((i * 13) % 7) });
     }
     for (let x = -3000; x < L + 3000; x += 1022) {
-      this.add.image(x, -330, 'hillsFar').setOrigin(0, 0).setDepth(2).setScrollFactor(0.35, 1);
-      this.add.image(x, -290, 'hillsMid').setOrigin(0, 0).setDepth(3).setScrollFactor(0.65, 1);
+      this.add.image(x, -420, 'hillsFar').setOrigin(0, 0).setDepth(2).setScrollFactor(0.35, 1);
+      this.add.image(x, -350, 'hillsMid').setOrigin(0, 0).setDepth(3).setScrollFactor(0.65, 1);
+    }
+    // smoke columns rising behind the lines
+    for (let i = 0; i < 7; i++) {
+      const sm = this.add.image(-400 + i * 520 + ((i * 131) % 200), -40, 'smoke').setOrigin(0.5, 1).setDepth(2.5).setScrollFactor(0.5, 1);
+      sm.setTint(i % 3 ? 0x3e3a38 : 0x5e5a56).setAlpha(0.9).setScale(0.55 + ((i * 53) % 10) / 30);
     }
 
     const g = this.add.graphics().setDepth(10);
-    // grass field
-    g.fillStyle(0x6cc04a, 1);
+    // scorched field
+    g.fillStyle(0x8a8455, 1);
     g.fillRect(-3000, -60, span, GROUND_FRONT + 120);
-    g.lineStyle(6, 0x3f8a32, 1);
+    g.lineStyle(6, 0x5e5a3a, 1);
     g.lineBetween(-3000, -60, span, -60);
-    // dirt road the armies march on
-    g.fillStyle(0xe2c48a, 1);
+    // asphalt road the armies fight on
+    g.fillStyle(0x6f6c68, 1);
     g.fillRect(-3000, -18, span, GROUND_FRONT + 30);
-    g.fillStyle(0xd4b276, 1);
-    for (let x = -3000; x < span; x += 64) g.fillEllipse(x + ((x * 7) % 40), GROUND_FRONT * 0.5 + ((x * 13) % 60) - 30, 22, 7);
-    g.lineStyle(4, 0xbf9a5e, 1);
+    g.fillStyle(0x64615d, 1);
+    for (let x = -3000; x < span; x += 70) g.fillRect(x + ((x * 7) % 40), GROUND_FRONT * 0.5 + ((x * 13) % 70) - 35, 26, 3);
+    // faded centre line
+    g.fillStyle(0xcfc49a, 0.7);
+    for (let x = -3000; x < span; x += 90) g.fillRect(x, GROUND_FRONT * 0.5 - 2, 46, 5);
+    g.lineStyle(4, 0x4c4a47, 1);
     g.lineBetween(-3000, -18, span, -18);
     g.lineBetween(-3000, GROUND_FRONT + 12, span, GROUND_FRONT + 12);
-    // front edge: cliff of earth
-    g.fillStyle(0x5aa83e, 1);
+    // front edge: churned earth
+    g.fillStyle(0x7d7650, 1);
     g.fillRect(-3000, GROUND_FRONT + 12, span, 48);
-    g.fillStyle(0x8a5a3a, 1);
+    g.fillStyle(0x5b4a3a, 1);
     g.fillRect(-3000, GROUND_FRONT + 60, span, 3000);
     g.lineStyle(6, 0x1d1530, 0.8);
     g.lineBetween(-3000, GROUND_FRONT + 60, span, GROUND_FRONT + 60);
-    g.fillStyle(0x6f4630, 1);
-    for (let x = -3000; x < span; x += 90) g.fillRoundedRect(x + ((x * 11) % 50), GROUND_FRONT + 90 + ((x * 7) % 80), 46, 20, 8);
+    g.fillStyle(0x4a3c30, 1);
+    for (let x = -3000; x < span; x += 90) g.fillRoundedRect(x + ((x * 11) % 50), GROUND_FRONT + 150 + ((x * 7) % 80), 46, 20, 8);
+    // craters on the road
+    for (let i = 0; i < 14; i++) {
+      const cx = sx(4 + ((i * 37) % (FIELD_H - 8)));
+      this.add.image(cx, 10 + ((i * 53) % Math.max(1, GROUND_FRONT - 20)), 'crater').setDepth(11).setScale(0.35 + ((i * 29) % 10) / 40).setAlpha(0.8);
+    }
+    // barriers behind the road, sandbags and wire in front of it
+    for (let x = -3000; x < L + 3000; x += 1024) {
+      this.add.image(x, -10, 'backline').setOrigin(0, 1).setDepth(9);
+      this.add.image(x, GROUND_FRONT + 92, 'frontline').setOrigin(0, 1).setDepth(900);
+    }
 
     // formation zones: faint team tint on the road
     g.fillStyle(TEAM_HEX[0], 0.1);
@@ -275,7 +298,7 @@ export class BattleScene extends Phaser.Scene {
           if (shooter) shooter.lungeAt = this.time.now;
           if (e.fast) break; // drawn as beam
           const tb = this.bodies.get(e.value);
-          if (tb) tb.flashUntil = this.time.now + 80;
+          if (tb) tb.flashUntil = this.time.now + 50;
           let from: [number, number];
           if (e.dtype === 'turret') {
             // from the fort's cannon
@@ -474,7 +497,7 @@ export class BattleScene extends Phaser.Scene {
     this.ctrl.frame(delta);
     const fps = 1000 / Math.max(1, delta);
     this.fpsAvg = this.fpsAvg * 0.95 + fps * 0.05;
-    this.lowFx = this.fpsAvg < 45;
+    this.lowFx = this.fpsAvg < 45 || this.unitCount > 320;
     const sim = this.ctrl.sim;
     const a = this.ctrl.alpha;
     const now = this.time.now;
@@ -539,7 +562,7 @@ export class BattleScene extends Phaser.Scene {
       }
       b.img.setAlpha(alpha);
       b.shadow.setAlpha(alpha * (u.flying ? 0.5 : 1));
-      if (b.flashUntil > now) b.img.setTint(0x606060).setTintMode(Phaser.TintModes.ADD);
+      if (b.flashUntil > now) b.img.setTint(0x383838).setTintMode(Phaser.TintModes.ADD);
       else b.img.clearTint();
       if (u.isHero) {
         if (!b.tag) b.tag = this.add.text(0, 0, u.heroName, { fontFamily: 'system-ui, sans-serif', fontSize: '13px', fontStyle: 'bold', color: '#ffd24a', stroke: '#1d1530', strokeThickness: 4 }).setOrigin(0.5, 1).setDepth(710);
@@ -556,8 +579,12 @@ export class BattleScene extends Phaser.Scene {
     // hp bars above heads
     const hp = this.hpG;
     hp.clear();
+    // with big armies only show bars that matter (heroes and hurt units), drawn as plain rects
+    // units soak a lot of fire in mass battles, so bars only show for the badly hurt, plus heroes and Tier III
+    const crowd = this.unitCount > 220;
     for (const u of sim.units) {
       if (!u.alive || u.hp >= u.maxHp - 0.01) continue;
+      if (u.hp > u.maxHp * 0.5 && !u.isHero && u.def.tier !== 3) continue;
       if (u.side === 1 && u.cloaked && !sim.visibleTo(u, 0)) continue;
       const b = this.bodies.get(u.id);
       if (!b) continue;
@@ -565,9 +592,11 @@ export class BattleScene extends Phaser.Scene {
       const x = b.img.x - w / 2;
       const y = b.img.y - b.top * b.scale * RES - 8;
       hp.fillStyle(0x1d1530, 1);
-      hp.fillRoundedRect(x - 2, y - 2, w + 4, 8, 3);
+      if (crowd) hp.fillRect(x - 1, y - 1, w + 2, 6);
+      else hp.fillRoundedRect(x - 2, y - 2, w + 4, 8, 3);
       hp.fillStyle(u.side === 0 ? 0x3fb6ff : 0xff4d5e, 1);
-      hp.fillRoundedRect(x, y, Math.max(2, w * Math.max(0, u.hp / u.maxHp)), 4, 2);
+      if (crowd) hp.fillRect(x, y, Math.max(2, w * Math.max(0, u.hp / u.maxHp)), 4);
+      else hp.fillRoundedRect(x, y, Math.max(2, w * Math.max(0, u.hp / u.maxHp)), 4, 2);
     }
     // fast attackers: tracer beams
     const bg = this.beamG;
@@ -674,7 +703,13 @@ export class BattleScene extends Phaser.Scene {
 
   private updateCamera(sim: Sim, dt: number) {
     const cam = this.cameras.main;
-    const z = this.baseZoom() * this.userZoom;
+    // zoom out a little as the armies pile up, so the mass stays in view
+    let n = 0;
+    for (const u of sim.units) if (u.alive) n++;
+    const massTarget = 1 - 0.28 * Phaser.Math.Clamp((n - 120) / 280, 0, 1);
+    this.massZoom += (massTarget - this.massZoom) * Math.min(1, dt * 0.5);
+    this.unitCount = n;
+    const z = this.baseZoom() * this.userZoom * this.massZoom;
     cam.setZoom(z);
     if (this.time.now > this.followUntil) {
       // follow the fight: midpoint between the most advanced units of each side
@@ -709,6 +744,8 @@ export class BattleScene extends Phaser.Scene {
     cam.centerOn(sx(fy) + this.rightInset / 2 / z + jx, cy + jy);
   }
 
+  private massZoom = 1;
+  unitCount = 0;
   private bodyPool: Body[] = [];
   private acquireBody(u: Unit, art: Art): Body {
     let b = this.bodyPool.pop();

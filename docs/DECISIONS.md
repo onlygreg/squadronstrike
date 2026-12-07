@@ -253,3 +253,22 @@ rebuilds when a card's affordability changes. Checked with a headless phone test
   techs one wave sooner: 41%. Other styles (320 matches each): Balanced 62, Champion 49, Fortress 51, Sky 50,
   Shadow 52. Raising Swarm's invest cap made it worse (30%), so that was not kept.
 - Fast sim: median match 6.8 min, 77% in 6–9 min, first-big-fight winner wins 58%, wave-30 stalls 3%.
+
+## Phase 2b: mass battles, modern battlefield, clearer soldiers
+
+- Greg wants enormous armies that build up because units survive, not bigger waves (he corrected a first attempt
+  that sent extra copies of each card; that was dropped before shipping). Lever chosen: one global unit-vs-unit damage
+  share, `unitDamageAt(wave)`: 10% until wave 17, +10 points per wave, 100% from wave 26. It keeps every unit's numbers
+  and the counters between them intact, only stretching fights. Bases and turrets keep full damage, so a side that
+  breaks through still ends the match. Tried: 40% flat (armies only ~200), 20% flat (600–800 units but 11-min matches
+  that hit the wave-45 limit), 25%/12% with earlier ramps (peaks 220–320). Chosen setting: peak ~360 units, median
+  match 8.8 min (`tools/army-size.ts`).
+- Rule tests run with full unit damage (`tests/helpers.ts` sets it), and one test covers the damage ramp.
+- Unit cap per side 200 -> 400. Performance: a profile at ~350 units in headless Chromium shows game logic at about 10%
+  of frame time; the rest is software rasterising, which a phone GPU does far faster. Extra savings when crowded:
+  health bars only below 50% HP (units are always slightly hurt now), plain-rect bars and reduced effects past
+  220/320 units, gentle auto zoom-out.
+- Hit flash shortened and dimmed: with constant low-damage hits units were permanently washed out.
+- Scenery replaced (src/render/warScene.ts); the old green hills, clouds and castle forts are gone. The bunker turret
+  sits where the old fort cannon was so turret shots still line up.
+- Soldier rig proportions changed (head 0.17 -> 0.125 of height, longer legs and torso) to read as soldiers.

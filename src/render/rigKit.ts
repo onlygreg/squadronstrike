@@ -62,11 +62,11 @@ export function soldier(ctx: Ctx, s: number, lw: number, team: string, p: Pose, 
   const swing = p.walk >= 0 ? Math.sin(p.walk * TAU) * 0.55 : 0;
   const bob = p.walk >= 0 ? -Math.abs(Math.cos(p.walk * TAU)) * s * 0.03 : 0;
   const crouch = opt.crouch ?? 0;
-  const hipY = -s * 0.3 + bob + crouch * s * 0.08;
+  const hipY = -s * 0.36 + bob + crouch * s * 0.1;
   const legBend = crouch * 0.5;
   // back leg, then front leg
-  limb(ctx, -s * 0.04, hipY, swing + legBend, s * 0.27, s * 0.12, shade(opt.uniform, -0.2), lw, BOOT);
-  limb(ctx, s * 0.04, hipY, -swing - legBend * 1.6, s * 0.27, s * 0.12, opt.uniform, lw, BOOT);
+  limb(ctx, -s * 0.03, hipY, swing + legBend, s * 0.33, s * 0.1, shade(opt.uniform, -0.2), lw, BOOT);
+  limb(ctx, s * 0.03, hipY, -swing - legBend * 1.6, s * 0.33, s * 0.1, opt.uniform, lw, BOOT);
   // backpack
   if (opt.pack) {
     rrect(ctx, -s * 0.27, hipY - s * 0.3, s * 0.14, s * 0.24, s * 0.04);
@@ -77,19 +77,22 @@ export function soldier(ctx: Ctx, s: number, lw: number, team: string, p: Pose, 
     }
   }
   // torso with vest
-  rrect(ctx, -s * 0.15, hipY - s * 0.32, s * 0.3, s * 0.36, s * 0.08);
+  rrect(ctx, -s * 0.12, hipY - s * 0.36, s * 0.24, s * 0.4, s * 0.06);
   ink(ctx, opt.uniform, lw);
-  rrect(ctx, -s * 0.13, hipY - s * 0.29, s * 0.26, s * 0.22, s * 0.05);
+  rrect(ctx, -s * 0.11, hipY - s * 0.32, s * 0.22, s * 0.24, s * 0.04);
   ink(ctx, opt.vest, lw * 0.7);
   ctx.fillStyle = shade(opt.vest, -0.25);
-  for (const x of [-0.08, 0.02]) ctx.fillRect(s * x, hipY - s * 0.21, s * 0.06, s * 0.06);
+  for (const x of [-0.07, 0.02]) ctx.fillRect(s * x, hipY - s * 0.22, s * 0.05, s * 0.06);
   // team arm band patch on the shoulder
-  rrect(ctx, -s * 0.13, hipY - s * 0.31, s * 0.09, s * 0.05, s * 0.02);
+  rrect(ctx, -s * 0.11, hipY - s * 0.35, s * 0.08, s * 0.05, s * 0.02);
   ink(ctx, team, lw * 0.5);
   // head: face, helmet with team stripe, goggles
   const hx = s * 0.03;
-  const hy = hipY - s * 0.47 + (p.fire === 2 ? s * 0.01 : 0);
-  const r = s * 0.17;
+  const hy = hipY - s * 0.48 + (p.fire === 2 ? s * 0.01 : 0);
+  const r = s * 0.125;
+  // neck
+  ctx.fillStyle = opt.skin ?? SKIN;
+  ctx.fillRect(hx - s * 0.035, hy + r * 0.6, s * 0.07, s * 0.06);
   const head = opt.head ?? 'helmet';
   const skin = opt.skin ?? SKIN;
   ellipse(ctx, hx, hy, r, r * 0.98);
@@ -130,7 +133,7 @@ export function soldier(ctx: Ctx, s: number, lw: number, team: string, p: Pose, 
     ink(ctx, '#11151c', lw * 0.6);
     ctx.fillStyle = opt.visor ?? '#35e0ff';
     ctx.fillRect(hx + r * 0.2, hy + r * 0.17, r * 0.7, r * 0.1);
-    return { sx: s * 0.02, sy: hipY - s * 0.24, hx, hy, r };
+    return { sx: s * 0.02, sy: hipY - s * 0.27, hx, hy, r };
   }
   if (head === 'helmet') {
     rrect(ctx, hx + r * 0.15, hy + r * 0.12, r * 0.8, r * 0.3, r * 0.12);
@@ -151,7 +154,7 @@ export function soldier(ctx: Ctx, s: number, lw: number, team: string, p: Pose, 
   ctx.strokeStyle = INK;
   ctx.lineWidth = lw * 0.5;
   ctx.stroke();
-  return { sx: s * 0.02, sy: hipY - s * 0.24, hx, hy, r };
+  return { sx: s * 0.02, sy: hipY - s * 0.27, hx, hy, r };
 }
 
 /** Rifle held at the chest, arms included. kick: recoil offset. */

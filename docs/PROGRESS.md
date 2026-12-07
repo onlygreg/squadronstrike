@@ -30,3 +30,8 @@ Phase 1 milestones (section 13 of the brief).
 - [x] Animated rigs for Iron Division; new death effects.
 - [x] Rigs for Rapid Response and Spectre Systems; shop icons use the new art.
 - [x] Balance re-run after the cuts (armies 46–55%, median match 6.8 min).
+
+## Phase 2b: mass battles and modern battlefield
+- [x] Units survive and pile up (damage ramp), unit cap 400, crowd-mode rendering, auto zoom-out.
+- [x] Modern-war scenery and command bunkers.
+- [x] Soldiers redrawn with realistic proportions.

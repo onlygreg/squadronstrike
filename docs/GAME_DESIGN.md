@@ -666,4 +666,25 @@ Greg chose "three modern armies" and approved the rule cuts.
   damage 80 -> 70; Strike Drone damage 30 -> 26; Stealth Operative
   damage 16 -> 14; Breacher Squad 55 -> 62 HP, damage 5 -> 6.
 
+## Phase 2b: mass battles and a modern battlefield (2026-12-07)
+Greg: "after a while units stack and enormous armies form on both
+sides... they grow because they don't die and start stacking."
+- Spawn rate is unchanged (each card spawns once per wave).
+- Units hit each other for only 10% of normal damage until wave
+  17, then +10 points per wave up to full damage at wave 26. Bases,
+  base turrets and hits on bases are unchanged. Armies pile up to
+  about 350 units on the field, then the late-game clash breaks
+  one side. [COMBAT in balance.ts]
+- Unit cap 200 -> 400 per side.
+- Health bars only show below 50% HP (plus heroes and Tier III).
+  With 220+ units on the field, bars are plain rectangles and
+  effects are reduced; the camera zooms out (up to 28%) as the
+  armies grow.
+- Battlefield: dusk haze sky, ruined city skyline, smoke columns,
+  asphalt road with craters, jersey barriers and wrecks behind,
+  sandbags, barbed wire and tank traps in front. Bases are concrete
+  command bunkers with a twin-cannon turret.
+- Soldiers redrawn with realistic proportions (smaller heads,
+  longer bodies) so they read as soldiers, not mascots.
+
 END OF BRIEF

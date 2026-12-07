@@ -205,3 +205,12 @@ attacker id so the renderer can animate the lunge; no gameplay effect, tests and
   (440 px, between the HUD and the bottom bar) instead of covering the screen, and the battle camera re-centres in the
   space left of it. Greg reported the full-width sheet covering the lane on desktop. Phones in portrait keep the
   bottom sheet.
+
+## Bug fix: taps lost during battle
+
+The HUD (mute/menu), the bottom bar (Formation, Invest, Tech, …) and the formation panel header (✕, My grid/Enemy, 💾)
+were rebuilt from scratch several times a second (every UI tick, and every time gold changed). A tap that started on a
+button which was then replaced never registered, so buttons often seemed not to work, worst at 2–4× speed. Fix: a small
+`patch()` in `src/ui/dom.ts` updates those elements in place (same DOM nodes, new text/handlers), and the shop only
+rebuilds when a card's affordability changes. Checked with a headless phone test: 12/12 slow taps on Formation/✕ and
+3/3 card placements work at 4× speed; with the old code the ✕ button was detached mid-tap.

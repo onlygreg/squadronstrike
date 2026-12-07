@@ -7,7 +7,7 @@ import { footprint } from '../sim/grid';
 import { Sim, type Card } from '../sim/world';
 import type { App } from './app';
 import { sfx } from './audio';
-import { clear, h, toast } from './dom';
+import { clear, h, patch, toast } from './dom';
 import { iconUrl } from './icons';
 
 const FILTERS: { id: string; label: string; test: (d: UnitDef) => boolean }[] = [
@@ -132,7 +132,6 @@ export class Sheet {
     const lab = this.app.ctrl!.mode === 'lab';
     const cards = this.tab === 'mine' ? sim.sides[this.side].cards : sim.sides[1 - this.side].lastSpawn;
     const { res, counts, triad } = Sim.resonanceFor(cards);
-    clear(this.head);
     const tabs = h('div', { class: 'tabs' },
       h('button', { class: this.tab === 'mine' ? 'on' : '', onclick: () => this.setTab('mine') }, lab ? (this.editSide === 0 ? 'Blue grid' : 'Red grid') : 'My grid'),
       lab
@@ -149,12 +148,13 @@ export class Sheet {
     }
     chips.append(h('span', { class: 'chip triad' + (triad ? ' lv' : '') }, triad ? 'Triad ✓' : 'Triad'));
     const saveBtn = h('button', { class: 'iconbtn', onclick: () => this.app.openSaves(this.side), 'aria-label': 'Saved formations' }, '💾');
-    this.head.append(timer, goldEl, tabs, close, chips, saveBtn);
+    const extra: Node[] = [];
     if (this.selected) {
       const d = UNIT_BY_ID[this.selected];
-      this.head.append(h('span', { class: 'placing' }, `Placing ${d.name}: tap cells`),
+      extra.push(h('span', { class: 'placing' }, `Placing ${d.name}: tap cells`),
         h('button', { style: { minHeight: '32px' }, onclick: () => { this.selected = null; this.render(); } }, 'Done'));
     }
+    patch(this.head, timer, goldEl, tabs, close, chips, saveBtn, ...extra);
   }
 
   private setTab(t: 'mine' | 'enemy') {
@@ -210,7 +210,8 @@ export class Sheet {
     const lab = this.app.ctrl!.mode === 'lab';
     const f = FILTERS.find((x) => x.id === this.filter)!;
     const list = PHASE1_UNITS.filter(f.test);
-    const sig = JSON.stringify([this.filter, this.selected, Math.floor(s.gold), s.tech, this.side]);
+    // rebuild only when something visible changes (not on every gold tick: a rebuilt card would swallow a tap)
+    const sig = JSON.stringify([this.filter, this.selected, list.map((d) => !lab && d.cost > s.gold), s.tech, this.side]);
     if (this.shopEl.dataset.sig === sig) return;
     this.shopEl.dataset.sig = sig;
     clear(this.shopEl);

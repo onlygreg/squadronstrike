@@ -9,7 +9,7 @@ import { BattleScene } from '../render/BattleScene';
 import { fmt, gold, investCost, promoteCost, sellRefund, type Track, TRACKS } from '../sim/economy';
 import type { CmdResult } from '../sim/world';
 import { sfx } from './audio';
-import { clear, h, toast } from './dom';
+import { clear, h, patch, toast } from './dom';
 import { iconUrl } from './icons';
 import { LabTools } from './lab';
 import { deleteSave, listSaves, saveFormation } from './saves';
@@ -152,13 +152,13 @@ export class App {
     const me = sim.sides[0];
     const foe = sim.sides[1];
     const lab = this.ctrl.mode === 'lab';
-    clear(this.hud);
+    const kids: (Node | null)[] = [];
     const bar = (cls: string, hp: number, label: string) => {
       const pct = Math.max(0, hp / BASTION.hp);
       return h('div', { class: `bar ${cls}` }, h('i', { style: { transform: `scaleX(${pct})` } }), h('span', {}, `${label} ${fmt(Math.max(0, hp))}`));
     };
     const income = (100 + 8 * (sim.wave + 1) + 15 * me.investCount + (sim.beaconHolder === 0 ? 20 : 0)) * me.incomeMult;
-    this.hud.append(
+    kids.push(
       h('div', { class: 'row' },
         bar('red', foe.bastionHp, lab ? 'Red' : 'Enemy'),
         h('button', { class: 'iconbtn', onclick: () => { settings.muted = !settings.muted; saveSettings(); this.renderHud(); }, 'aria-label': 'Mute' }, settings.muted ? '🔇' : '🔊'),
@@ -178,9 +178,10 @@ export class App {
         row.append(h('div', { class: 'hero-pip' + (u ? '' : ' dead'), title: c.hero!.name, style: { backgroundImage: `url(${iconUrl(c.typeId, 0, true)})` },
           onclick: () => this.openInfo(c.typeId, c.id, 0) }, u ? null : h('b', {}, '↻')));
       }
-      this.hud.append(row);
+      kids.push(row);
     }
-    if (me.skipped.length) this.hud.append(h('div', { class: 'skipnote' }, `${me.skipped.length} back-row card(s) skipped this wave (unit cap)`));
+    if (me.skipped.length) kids.push(h('div', { class: 'skipnote' }, `${me.skipped.length} back-row card(s) skipped this wave (unit cap)`));
+    patch(this.hud, ...kids);
     if (this.bottom && !lab) this.renderBottom();
   }
 
@@ -208,9 +209,8 @@ export class App {
     const sig = JSON.stringify([Math.floor(s.gold), s.investCount, s.tech, t?.ready, ctrl.speed, ctrl.paused]);
     if (sig === this.bottomSig) return;
     this.bottomSig = sig;
-    clear(this.bottom);
     const ic = investCost(s.investCount);
-    this.bottom.append(
+    patch(this.bottom,
       h('button', { class: 'formation', onclick: () => this.sheet.toggle() }, 'Formation'),
       h('button', { disabled: s.gold < ic, onclick: () => { const r = this.cmd(() => sim.invest(0)); r.ok ? (sfx.buy(), toast(`Income +15/wave`)) : sfx.error(); } },
         'Invest', h('small', {}, `+15 · ${ic}g`)),

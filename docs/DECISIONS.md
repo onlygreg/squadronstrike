@@ -230,3 +230,15 @@ rebuilds when a card's affordability changes. Checked with a headless phone test
 - Deaths: vehicles and aircraft become dark wrecks with a fireball, smoke column and debris; soldiers fall flat on the
   road (corpses now land on a floor instead of falling off screen). The Beacon circle and totem are gone.
 - Open: balance has not been re-run since the cuts (Spectre lost re-veil and nightfall; Iron lost bulwark/overclock).
+
+## Phase 2a: art for Rapid Response and Spectre Systems
+
+- Greg approved the Iron Division look ("Yes redo in the same way"). All 18 units now have frame-strip rigs; shared
+  parts (soldier body, head styles helmet/boonie/cap/mask, rifles, muzzle flashes) live in `src/render/rigKit.ts`,
+  one painter file per army (`rigs.ts` Iron, `rigsRapid.ts`, `rigsSpectre.ts`).
+- Rapid Response reads as desert light infantry: Breachers with shotguns, Ranger with boonie hat and scoped rifle
+  (orange incendiary flash), Medic with red-cross kit, Mortar Team that carries the tube and sets it up to fire, K9
+  handler whose dog lunges on attack, Medevac helicopter with door gunner.
+- Spectre Systems reads as robotics: dark graphite with cyan lights, laser bolts. Energy damage projectiles and beams
+  changed from purple to cyan to match.
+- Shop cards and info icons now use the aim frame of the rig (they still showed the old fantasy pictures).

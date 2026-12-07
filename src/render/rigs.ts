@@ -3,8 +3,10 @@
 // with muzzle flash, a2 recoil). Everything faces right; the scene flips side 1.
 import type { UnitDef } from '../data/types';
 import { canvas, ellipse, INK, ink, RES, rrect, shade, TEAM, unitArt } from './sideArt';
+import { BOOT, GUN, KHAKI, limb, muzzle, OLIVE, OLIVE_D, rifle, soldier, STEEL, TAU, type Painter, type Pose } from './rigKit';
+import { RAPID } from './rigsRapid';
+import { SPECTRE } from './rigsSpectre';
 
-type Ctx = CanvasRenderingContext2D;
 export const FRAMES = ['w0', 'w1', 'w2', 'w3', 'w4', 'w5', 'a0', 'a1', 'a2'] as const;
 export type FrameName = (typeof FRAMES)[number];
 
@@ -21,144 +23,9 @@ export interface Sheet {
   animated: boolean;
 }
 
-interface Pose {
-  /** Walk phase 0..1, or -1 when standing. */
-  walk: number;
-  /** 0 aim, 1 fire (flash), 2 recoil; -1 when walking. */
-  fire: number;
-}
-
-type Painter = (ctx: Ctx, s: number, lw: number, team: string, p: Pose, hero: boolean) => void;
-
-// ───────────────────────────── palette (Iron Division) ─────────────────────────────
-const OLIVE = '#6f7d3c';
-const OLIVE_D = '#4f5a2a';
-const KHAKI = '#a89a62';
-const SKIN = '#f0c49a';
-const BOOT = '#3a3226';
-const GUN = '#3b3f48';
-const STEEL = '#7b8496';
-
-const TAU = Math.PI * 2;
-
-function muzzle(ctx: Ctx, x: number, y: number, r: number) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * TAU;
-    const rr = i % 2 ? r * 0.45 : r;
-    const sx = Math.cos(a) * rr * (i % 4 === 0 ? 1.5 : 1);
-    ctx.lineTo(sx + r * 0.4, Math.sin(a) * rr * 0.75);
-  }
-  ctx.closePath();
-  ctx.fillStyle = '#ffe14a';
-  ctx.fill();
-  ctx.strokeStyle = '#ff8a1a';
-  ctx.lineWidth = r * 0.18;
-  ctx.stroke();
-  ellipse(ctx, r * 0.3, 0, r * 0.4, r * 0.3);
-  ctx.fillStyle = '#fff';
-  ctx.fill();
-  ctx.restore();
-}
-
-function limb(ctx: Ctx, x: number, y: number, ang: number, len: number, wid: number, col: string, lw: number, foot?: string) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(ang);
-  rrect(ctx, -wid / 2, 0, wid, len, wid * 0.45);
-  ink(ctx, col, lw);
-  if (foot) {
-    rrect(ctx, -wid * 0.55, len - wid * 0.35, wid * 1.6, wid * 0.7, wid * 0.3);
-    ink(ctx, foot, lw * 0.8);
-  }
-  ctx.restore();
-}
-
-/** Chibi soldier: legs and torso; returns the shoulder point for arms and weapon. */
-function soldier(ctx: Ctx, s: number, lw: number, team: string, p: Pose, opt: { helmet: string; uniform: string; vest: string; pack?: boolean }) {
-  const swing = p.walk >= 0 ? Math.sin(p.walk * TAU) * 0.55 : 0;
-  const bob = p.walk >= 0 ? -Math.abs(Math.cos(p.walk * TAU)) * s * 0.03 : 0;
-  const hipY = -s * 0.3 + bob;
-  // back leg, then front leg
-  limb(ctx, -s * 0.04, hipY, swing, s * 0.27, s * 0.12, shade(opt.uniform, -0.2), lw, BOOT);
-  limb(ctx, s * 0.04, hipY, -swing, s * 0.27, s * 0.12, opt.uniform, lw, BOOT);
-  // backpack
-  if (opt.pack) {
-    rrect(ctx, -s * 0.27, hipY - s * 0.3, s * 0.14, s * 0.24, s * 0.04);
-    ink(ctx, shade(opt.vest, -0.15), lw);
-    for (const y of [0.08, 0.16]) {
-      rrect(ctx, -s * 0.3, hipY - s * 0.3 + s * y, s * 0.08, s * 0.05, s * 0.02);
-      ink(ctx, '#c0392b', lw * 0.6);
-    }
-  }
-  // torso with vest
-  rrect(ctx, -s * 0.15, hipY - s * 0.32, s * 0.3, s * 0.36, s * 0.08);
-  ink(ctx, opt.uniform, lw);
-  rrect(ctx, -s * 0.13, hipY - s * 0.29, s * 0.26, s * 0.22, s * 0.05);
-  ink(ctx, opt.vest, lw * 0.7);
-  ctx.fillStyle = shade(opt.vest, -0.25);
-  for (const x of [-0.08, 0.02]) ctx.fillRect(s * x, hipY - s * 0.21, s * 0.06, s * 0.06);
-  // team arm band patch on the shoulder
-  rrect(ctx, -s * 0.13, hipY - s * 0.31, s * 0.09, s * 0.05, s * 0.02);
-  ink(ctx, team, lw * 0.5);
-  // head: face, helmet with team stripe, goggles
-  const hx = s * 0.03;
-  const hy = hipY - s * 0.47 + (p.fire === 2 ? s * 0.01 : 0);
-  const r = s * 0.17;
-  ellipse(ctx, hx, hy, r, r * 0.98);
-  ink(ctx, SKIN, lw);
-  ctx.beginPath();
-  ctx.arc(hx, hy - r * 0.05, r * 1.08, Math.PI * 1.02, TAU * 0.995);
-  ctx.lineTo(hx + r * 1.12, hy + r * 0.08);
-  ctx.lineTo(hx - r * 1.12, hy + r * 0.08);
-  ctx.closePath();
-  ink(ctx, opt.helmet, lw);
-  ctx.fillStyle = team;
-  ctx.fillRect(hx - r * 1.0, hy - r * 0.18, r * 2.0, r * 0.2);
-  rrect(ctx, hx + r * 0.15, hy + r * 0.12, r * 0.8, r * 0.3, r * 0.12);
-  ink(ctx, '#20252e', lw * 0.6);
-  ellipse(ctx, hx + r * 0.55, hy + r * 0.27, r * 0.12, r * 0.08);
-  ctx.fillStyle = '#9fe8ff';
-  ctx.fill();
-  // mouth
-  ctx.beginPath();
-  ctx.moveTo(hx + r * 0.45, hy + r * 0.62);
-  ctx.lineTo(hx + r * 0.8, hy + r * 0.58);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = lw * 0.5;
-  ctx.stroke();
-  return { sx: s * 0.02, sy: hipY - s * 0.24, hx, hy, r };
-}
-
-/** Rifle held at the chest, arms included. kick: recoil offset. */
-function rifle(ctx: Ctx, s: number, lw: number, at: { sx: number; sy: number }, p: Pose, len = 0.46, heavy = false) {
-  const kick = p.fire === 2 ? -s * 0.05 : p.fire === 1 ? -s * 0.02 : 0;
-  const aimUp = p.fire >= 0 ? 0 : 0.08;
-  ctx.save();
-  ctx.translate(at.sx + kick, at.sy);
-  ctx.rotate(-aimUp);
-  // back arm
-  limb(ctx, -s * 0.02, -s * 0.02, -1.2, s * 0.16, s * 0.08, shade(OLIVE, -0.25), lw * 0.8);
-  // gun body + barrel + stock + mag
-  rrect(ctx, -s * 0.06, -s * 0.06, s * 0.28, s * (heavy ? 0.1 : 0.08), s * 0.02);
-  ink(ctx, GUN, lw * 0.8);
-  rrect(ctx, s * 0.2, -s * 0.045, s * len - s * 0.2, s * 0.035, s * 0.015);
-  ink(ctx, shade(GUN, 0.2), lw * 0.6);
-  rrect(ctx, -s * 0.14, -s * 0.05, s * 0.1, s * 0.07, s * 0.02);
-  ink(ctx, '#6a4a32', lw * 0.6);
-  rrect(ctx, s * 0.06, s * 0.0, s * 0.05, s * 0.09, s * 0.015);
-  ink(ctx, GUN, lw * 0.6);
-  // front arm holding the foregrip
-  limb(ctx, s * 0.02, -s * 0.03, -1.75, s * 0.2, s * 0.08, OLIVE, lw * 0.8);
-  ellipse(ctx, s * 0.2, -s * 0.02, s * 0.045, s * 0.045);
-  ink(ctx, SKIN, lw * 0.6);
-  if (p.fire === 1) muzzle(ctx, s * len + s * 0.02, -s * 0.028, s * (heavy ? 0.14 : 0.1));
-  ctx.restore();
-}
-
 const PAINTERS: Record<string, Painter> = {
+  ...RAPID,
+  ...SPECTRE,
   // Shield Trooper: riot shield in front, breaching hammer that swings down on attack
   rivetjack(ctx, s, lw, team, p) {
     const at = soldier(ctx, s, lw, team, p, { helmet: OLIVE_D, uniform: OLIVE, vest: KHAKI });
@@ -350,7 +217,16 @@ const PAINTERS: Record<string, Painter> = {
 };
 
 /** Heavy units are drawn at their own size; this maps tier to art height (world px). */
-const H: Record<string, number> = { rivetjack: 54, ticker: 52, sootSapper: 56, searchlight: 52, gatling: 60, anvil: 88 };
+const H: Record<string, number> = {
+  rivetjack: 54, ticker: 52, sootSapper: 56, searchlight: 52, gatling: 60, anvil: 88,
+  mossling: 42, thornspitter: 52, sapTender: 52, sporelobber: 58, truffleHound: 58, canopyWhale: 96,
+  lantern: 54, ashmoth: 44, hushblade: 54, duskwing: 66, lampSnuffer: 62, mourningGiant: 112,
+};
+/** Height of the top of the unit above its feet, as a fraction of its size (for HP bars and the hero star). */
+const TOPK: Record<string, number> = {
+  anvil: 0.7, gatling: 0.66, sporelobber: 0.9, truffleHound: 0.95, canopyWhale: 0.95, lantern: 0.75,
+  lampSnuffer: 0.9, mourningGiant: 0.95, duskwing: 1.0,
+};
 
 export function hasRig(id: string): boolean {
   return id in PAINTERS;
@@ -384,7 +260,7 @@ export function buildSheet(def: UnitDef, side: 0 | 1, hero: boolean): Sheet {
     painter(ctx, s, lw, TEAM[side], pose, hero);
     if (hero) {
       // gold star badge above the unit
-      ctx.translate(0, -s * (def.flying ? 1.35 : 1.0));
+      ctx.translate(0, -s * ((TOPK[def.id] ?? (def.flying ? 1.25 : 0.98)) + 0.08));
       ctx.beginPath();
       for (let k = 0; k < 10; k++) {
         const a = -Math.PI / 2 + (k / 10) * TAU;
@@ -396,6 +272,15 @@ export function buildSheet(def: UnitDef, side: 0 | 1, hero: boolean): Sheet {
     }
     ctx.restore();
   });
-  const top = (def.flying ? s * 1.25 : s * (def.id === 'anvil' ? 0.7 : def.id === 'gatling' ? 0.66 : 0.98)) / RES;
+  const top = (s * (TOPK[def.id] ?? (def.flying ? 1.25 : 0.98))) / RES;
   return { canvas: c, cellW: cw, cellH: ch, ox: fx / cw, oy: fy / ch, top, animated: true };
+}
+
+/** One still picture of a unit (the aim pose), for shop cards and info icons. */
+export function stillArt(def: UnitDef, side: 0 | 1, hero: boolean): HTMLCanvasElement {
+  if (!hasRig(def.id)) return unitArt(def, side, hero).canvas;
+  const sh = buildSheet(def, side, hero);
+  const [c, ctx] = canvas(sh.cellW, sh.cellH);
+  ctx.drawImage(sh.canvas, FRAMES.indexOf('a0') * sh.cellW, 0, sh.cellW, sh.cellH, 0, 0, sh.cellW, sh.cellH);
+  return c;
 }

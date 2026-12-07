@@ -28,5 +28,5 @@ Phase 1 milestones (section 13 of the brief).
 ## Phase 2a: modern armies
 - [x] Rename 18 units and 3 armies; rule cuts (Resonance, Triad, Beacon).
 - [x] Animated rigs for Iron Division; new death effects.
-- [ ] Rigs for Rapid Response and Spectre Systems.
+- [x] Rigs for Rapid Response and Spectre Systems; shop icons use the new art.
 - [ ] Balance re-run after the cuts.

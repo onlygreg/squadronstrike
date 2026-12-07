@@ -298,7 +298,7 @@ export class BattleScene extends Phaser.Scene {
           break;
         }
         case 'boom': {
-          const col = e.dtype === 'arcane' ? 0xc08cff : 0xff9a3c;
+          const col = e.dtype === 'arcane' ? 0x5fe8ff : 0xff9a3c;
           this.explosion(sx(e.y), sz(e.x) - 10, e.radius, col, e.big);
           if (e.dtype === 'blast') sfx.boom(e.big);
           break;
@@ -374,7 +374,7 @@ export class BattleScene extends Phaser.Scene {
       p.boom = true;
       p.spin = true;
     } else {
-      img.setTexture('orb').setScale(0.8).setTint(0xc08cff);
+      img.setTexture('orb').setScale(0.8).setTint(0x5fe8ff);
       p.dur = Math.max(0.08, d / 12);
       p.arc = 0;
     }
@@ -577,7 +577,7 @@ export class BattleScene extends Phaser.Scene {
       if (sim.attackInterval(u) >= 0.12) continue;
       const [x0, y0] = this.chest(u.x, u.y, u.id, u.flying);
       const [x1, y1] = u.target ? this.chest(u.target.x, u.target.y, u.target.id, u.target.flying) : [sx(u.side === 0 ? FIELD_H - BASTION_DEPTH : BASTION_DEPTH), GROUND_FRONT * 0.55 - 120];
-      const col = u.def.attack.type === 'arcane' ? 0xc08cff : u.def.attack.type === 'blast' ? 0xff9a3c : 0xffe08a;
+      const col = u.def.attack.type === 'arcane' ? 0x5fe8ff : u.def.attack.type === 'blast' ? 0xff9a3c : 0xffe08a;
       bg.lineStyle(5, 0x1d1530, 0.6);
       bg.lineBetween(x0, y0, x1, y1);
       bg.lineStyle(3, col, 1);

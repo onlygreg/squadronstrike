@@ -62,6 +62,8 @@ export class Bot {
     public personality: Personality,
     public difficulty: Difficulty,
     seed: number,
+    /** Simplified game (Phase 3): one army only, no Invest, no upgrades, no heroes; tiers unlock by themselves. */
+    public simple = false,
   ) {
     this.rng = new Rng(seed * 7919 + side * 104729 + 17);
     this.race = this.rng.pick(RACE_IDS);
@@ -141,11 +143,11 @@ export class Bot {
     const behind = gridValue(s.cards) < 0.75 * gridValue(foe.cards);
     const techDue = (tier: 2 | 3) => (tier === 2 ? 5 : 10) + (diff === 'Easy' ? 4 : 0) + (this.personality === 'Swarm' ? 1 : 0) - 1;
     const t = sim.techAvailable(this.side);
-    if (t && t.ready && !losing && wave >= techDue(t.tier) && s.gold >= t.cost) sim.buyTech(this.side);
+    if (!this.simple && t && t.ready && !losing && wave >= techDue(t.tier) && s.gold >= t.cost) sim.buyTech(this.side);
     // savings: for the next tech tier when it is close, then for the first Tier III cards
     let keep = 0;
     const nt = sim.techAvailable(this.side);
-    if (nt && !losing) {
+    if (nt && !losing && !this.simple) {
       const due = techDue(nt.tier);
       if (wave >= due - 2) keep = Math.min(s.gold * (wave >= due ? 0.8 : 0.5) * (behind ? 0.5 : 1), nt.cost);
     }
@@ -156,7 +158,7 @@ export class Bot {
         const owned = this.ownedCounts();
         let bs = -1;
         for (const d of PHASE1_UNITS) {
-          if (d.tier !== 3) continue;
+          if (d.tier !== 3 || (this.simple && d.race !== this.race)) continue;
           const sc = this.score(d, e, owned);
           if (sc > bs) {
             bs = sc;
@@ -169,12 +171,12 @@ export class Bot {
     const free = () => Math.max(0, s.gold - keep);
     // invest early
     const investCap = this.personality === 'Swarm' ? 2 : this.personality === 'Champion' ? 5 : 4;
-    if (wave >= 2 && wave <= 10 && s.investCount < investCap && s.investCount < wave / 2) {
+    if (!this.simple && wave >= 2 && wave <= 10 && s.investCount < investCap && s.investCount < wave / 2) {
       if (s.gold >= investCost(s.investCount) + 120) sim.invest(this.side); // investing pays for the tech too
     }
 
     // champion: promote its best card from wave 5 and a second from wave 10; spend up to 25% of gold on their cheap early hero levels
-    if (this.personality === 'Champion' && wave >= 5) {
+    if (!this.simple && this.personality === 'Champion' && wave >= 5) {
       const heroes = s.cards.filter((c) => c.hero).length;
       const want = wave >= 10 ? 2 : 1;
       if (heroes < want) {
@@ -203,7 +205,7 @@ export class Bot {
 
     // upgrades
     const upgradeFrom = diff === 'Easy' ? 9 : 5;
-    if (wave >= upgradeFrom) {
+    if (!this.simple && wave >= upgradeFrom) {
       const budget = free() * (this.personality === 'Fortress' ? 0.4 : this.personality === 'Swarm' ? 0.3 : 0.35);
       let spent = 0;
       const owned = this.ownedCounts();
@@ -243,7 +245,7 @@ export class Bot {
     let guard = 0;
     while (guard++ < 40) {
       const owned = this.ownedCounts();
-      const avail = PHASE1_UNITS.filter((d) => d.tier <= s.tech && d.cost <= budget && d.cost <= s.gold);
+      const avail = PHASE1_UNITS.filter((d) => d.tier <= s.tech && d.cost <= budget && d.cost <= s.gold && (!this.simple || d.race === this.race));
       if (!avail.length) break;
       let best: UnitDef | null = null;
       let bs = -1;
@@ -262,7 +264,7 @@ export class Bot {
       budget -= best.cost;
     }
     // leftover gold (grid full or nothing worth buying): pour it into upgrades
-    if (wave >= 6 && s.gold - keep > 300) {
+    if (!this.simple && wave >= 6 && s.gold - keep > 300) {
       const owned = this.ownedCounts();
       for (let i = 0; i < 40 && s.gold - keep > 150; i++) {
         let bestId = '';
@@ -291,21 +293,27 @@ export class Bot {
   }
 
   private findSpot(d: UnitDef): { col: number; row: number } | null {
-    const sim = this.sim;
-    const role = ROLE[d.id] ?? 'ranged';
-    const f = footprint(d);
-    const random = this.difficulty === 'Easy';
-    const rows = random ? shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], this.rng) : [...ROLE_ROWS[role], ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]];
-    const center = [3, 4, 2, 5, 1, 6, 0, 7];
-    for (const row of rows) {
-      const cols = random ? shuffle([0, 1, 2, 3, 4, 5, 6, 7], this.rng) : center;
-      for (const col of cols) {
-        if (row + f - 1 > GRID_ROWS || col + f > GRID_COLS) continue;
-        if (!sim.canPlace(this.side, d.id, col, row)) return { col, row };
-      }
-    }
-    return null;
+    return autoSpot(this.sim, this.side, d, this.difficulty === 'Easy' ? this.rng : null);
   }
+}
+
+/**
+ * A sensible grid spot for a unit: tanks in front, shooters in the middle, artillery and support at the back, filling
+ * from the centre out. Used by the bot and by the player's one-tap buying. With an rng the spot is random (Easy bot).
+ */
+export function autoSpot(sim: Sim, side: 0 | 1, d: UnitDef, rng: Rng | null = null): { col: number; row: number } | null {
+  const role = ROLE[d.id] ?? 'ranged';
+  const f = footprint(d);
+  const rows = rng ? shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], rng) : [...ROLE_ROWS[role], ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]];
+  const center = [3, 4, 2, 5, 1, 6, 0, 7];
+  for (const row of rows) {
+    const cols = rng ? shuffle([0, 1, 2, 3, 4, 5, 6, 7], rng) : center;
+    for (const col of cols) {
+      if (row + f - 1 > GRID_ROWS || col + f > GRID_COLS) continue;
+      if (!sim.canPlace(side, d.id, col, row)) return { col, row };
+    }
+  }
+  return null;
 }
 
 function shuffle<T>(a: T[], rng: Rng): T[] {

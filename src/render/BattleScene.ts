@@ -101,6 +101,21 @@ export class BattleScene extends Phaser.Scene {
     tex.addCanvas('fort0', bunkerTexture(0));
     tex.addCanvas('fort1', bunkerTexture(1));
     tex.addCanvas('shadow', blobShadow());
+    {
+      // team-coloured ground marker under every unit (tinted per side), so the two armies read apart in a crowd
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 24;
+      const x = c.getContext('2d')!;
+      x.beginPath();
+      x.ellipse(32, 12, 28, 8.5, 0, 0, Math.PI * 2);
+      x.fillStyle = 'rgba(255,255,255,0.16)';
+      x.fill();
+      x.lineWidth = 2.5;
+      x.strokeStyle = 'rgba(255,255,255,0.8)';
+      x.stroke();
+      tex.addCanvas('tshadow', c);
+    }
     tex.addCanvas('pow', powTexture());
     tex.addCanvas('puff', puffTexture());
     tex.addCanvas('bullet', shotTexture('bullet'));
@@ -552,7 +567,7 @@ export class BattleScene extends Phaser.Scene {
       b.scale = scale;
       b.img.setPosition(ux + fwd * lunge, uz - b.lift + bob).setRotation(tilt).setScale(scale);
       b.img.setDepth((u.flying ? 400 : 100) + uz);
-      b.shadow.setPosition(ux, uz + 2).setScale(UNIT_SCALE * (u.def.tier === 3 ? 1.6 : u.def.tier === 2 ? 1.0 : 0.75) * (u.flying ? 0.7 : 1) * (u.isHero ? 1.2 : 1));
+      b.shadow.setPosition(ux, uz + 2).setScale(UNIT_SCALE * (u.def.tier === 3 ? 1.4 : u.def.tier === 2 ? 0.9 : 0.62) * (u.flying ? 0.7 : 1) * (u.isHero ? 1.2 : 1));
       // cloak visuals
       let alpha = 1;
       if (u.cloaked) {
@@ -751,7 +766,7 @@ export class BattleScene extends Phaser.Scene {
     let b = this.bodyPool.pop();
     if (!b) {
       b = {
-        img: this.add.image(0, 0, art.key, art.animated ? 'a0' : undefined), shadow: this.add.image(0, 0, 'shadow').setDepth(50),
+        img: this.add.image(0, 0, art.key, art.animated ? 'a0' : undefined), shadow: this.add.image(0, 0, 'tshadow').setDepth(50),
         key: art.key, seen: 0, flashUntil: 0, lungeAt: -1e9, tag: null, top: art.top, lift: 0, scale: 1, side: u.side,
       };
     } else {
@@ -760,6 +775,7 @@ export class BattleScene extends Phaser.Scene {
       b.key = art.key;
     }
     b.img.setOrigin(art.ox, art.oy).setFlipX(u.side === 1);
+    b.shadow.setTint(u.side === 0 ? 0x3fb6ff : 0xff4d5e);
     b.top = art.top;
     b.lift = u.flying ? FLY_LIFT : 0;
     b.side = u.side;

@@ -77,3 +77,29 @@ export function toast(msg: string, ms = 1600): void {
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => t!.classList.remove('show'), ms);
 }
+
+/** Long-press (0.45 s) on an element calls fn instead of its click handler. Uses the same handler map, so patch() keeps it. */
+export function longPress(el: HTMLElement, fn: () => void) {
+  const x = el as unknown as { __on?: OnMap; __lpT?: number; __lpFired?: boolean };
+  const click = x.__on?.click;
+  const cancel = () => window.clearTimeout(x.__lpT);
+  on(el, 'pointerdown', () => {
+    x.__lpFired = false;
+    cancel();
+    x.__lpT = window.setTimeout(() => {
+      x.__lpFired = true;
+      fn();
+    }, 450);
+  });
+  on(el, 'pointerup', cancel);
+  on(el, 'pointerleave', cancel);
+  on(el, 'pointercancel', cancel);
+  on(el, 'contextmenu', (e) => e.preventDefault());
+  on(el, 'click', (e) => {
+    if (x.__lpFired) {
+      x.__lpFired = false;
+      return;
+    }
+    click?.call(el, e);
+  });
+}

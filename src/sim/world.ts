@@ -2,7 +2,7 @@ import {
   AURA_EVERY, BASTION, DEFENCE, BASTION_DEPTH, CC_IMMUNITY, DAMAGE_TABLE, BASE_ARMOUR, DT, ECON, FIELD_H, FIELD_W,
   GRID_ROWS, HERO, LEASH_GAP, MOVE_SPEED, PREP_TIME, RACE_NUMBERS, RADIUS, RESONANCE_THRESHOLDS, SEARCH,
   SPARK_COOLDOWN, SPROUT, STALEMATE_TIME, T3_ARMOUR_BONUS, TICK_HZ, TRIAD, UNIT_CAP, unitDamageAt, UPGRADE, WAVE_INTERVAL,
-  RULES, FIXED_RES,
+  RULES, FIXED_RES, AUTO_TECH,
 } from '../data/balance';
 import { RACES, RACE_IDS } from '../data/races';
 import { SPROUT_DEF, UNIT_BY_ID } from '../data/units';
@@ -422,6 +422,14 @@ export class Sim {
     }
     this.wave++;
     this.pushEvent('wave', 0, 0, 0).value = this.wave;
+    if (RULES.autoTech) {
+      // cards bought during the countdown to wave N spawn in wave N, so unlock one wave early
+      const next = this.wave + 1;
+      for (const sd of this.sides) {
+        if (next >= AUTO_TECH.t2 && sd.tech < 2) sd.tech = 2;
+        if (next >= AUTO_TECH.t3 && sd.tech < 3) sd.tech = 3;
+      }
+    }
     const spawned: Unit[] = [];
     for (const s of this.sides) {
       const { res, triad } = Sim.resonanceFor(s.cards);

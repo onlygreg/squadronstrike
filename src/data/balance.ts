@@ -21,7 +21,7 @@ export const UNIT_CAP = 400;
  * [Phase 2b] Mass battles: units hit each other for only this share of normal damage (Bastions, turrets and the
  * Bastion's own hits are unchanged), so units survive their fights and both armies pile up wave after wave.
  */
-export const COMBAT = { unitDamage: 0.1, rampFrom: 17, rampStep: 0.1 };
+export const COMBAT = { unitDamage: 0.18, rampFrom: 14, rampStep: 0.1 };
 /** Unit-vs-unit damage share at a wave: low while armies build up, then rising each wave (the late-game clash). */
 export function unitDamageAt(wave: number): number {
   return Math.min(1, COMBAT.unitDamage + Math.max(0, wave - COMBAT.rampFrom) * COMBAT.rampStep);
@@ -125,7 +125,9 @@ export const SPROUT = { hp: 40, damage: 6, interval: 1.0, life: 12 };
  * bonus instead: Iron Division +1 armour (trait), Rapid Response out-of-combat healing (trait), Spectre Systems
  * active camo whose first strike deals +100% (old Gloam Resonance I, now always on).
  */
-export const RULES = { resonance: false, triad: false, beacon: false };
+export const RULES = { resonance: false, triad: false, beacon: false, autoTech: true };
+/** [Phase 3] Tiers unlock by themselves: the first wave that can spawn Tier II / Tier III units. */
+export const AUTO_TECH = { t2: 5, t3: 10 };
 export const FIXED_RES = { cog: 0, bloom: 0, gloam: 1 };
 
 /** Player-facing names for bodies and damage types (modern armies). */

@@ -1,15 +1,15 @@
 import Phaser from 'phaser';
-import { DIFFICULTIES, type Difficulty } from '../ai/bot';
-import { BASTION, BODY_NAME, DMG_NAME, DAMAGE_TABLE, BASE_ARMOUR, T3_ARMOUR_BONUS, RACE_NUMBERS, UPGRADE, HERO } from '../data/balance';
-import { RACES } from '../data/races';
-import { TAG_LABEL, UNIT_BY_ID, unitTags } from '../data/units';
-import type { Body } from '../data/types';
+import { autoSpot, type Difficulty } from '../ai/bot';
+import { BASTION, BODY_NAME, DMG_NAME, DAMAGE_TABLE, BASE_ARMOUR, T3_ARMOUR_BONUS, RACE_NUMBERS, UPGRADE, HERO, AUTO_TECH } from '../data/balance';
+import { RACES, RACE_IDS } from '../data/races';
+import { PHASE1_UNITS, TAG_LABEL, UNIT_BY_ID, unitTags } from '../data/units';
+import type { Body, RaceId } from '../data/types';
 import { Controller } from '../game/controller';
 import { BattleScene } from '../render/BattleScene';
 import { fmt, gold, investCost, promoteCost, sellRefund, type Track, TRACKS } from '../sim/economy';
 import type { CmdResult } from '../sim/world';
 import { sfx } from './audio';
-import { clear, h, patch, toast } from './dom';
+import { clear, h, longPress, patch, toast } from './dom';
 import { iconUrl } from './icons';
 import { LabTools } from './lab';
 import { deleteSave, listSaves, saveFormation } from './saves';
@@ -80,20 +80,34 @@ export class App {
 
   // ───────────────────────────── menu ─────────────────────────────
 
+  private army: RaceId = (localStorage.getItem('rf.army') as RaceId) || 'cog';
+
   showMenu() {
     this.teardown();
+    const armies = h('div', { class: 'armies' });
+    const drawArmies = () => {
+      clear(armies);
+      for (const r of RACE_IDS) {
+        const race = RACES[r];
+        const pick = ARMY_ICON[r];
+        armies.append(h('button', { class: 'army' + (r === this.army ? ' on' : ''), onclick: () => { this.army = r; localStorage.setItem('rf.army', r); drawArmies(); } },
+          h('img', { src: iconUrl(pick, 0) }),
+          h('div', {}, h('b', {}, race.name), h('small', {}, ARMY_BLURB[r]))));
+      }
+    };
+    drawArmies();
     const menu = h('div', { id: 'menu' },
       h('h1', {}, 'SQUADRON STRIKE'),
-      h('div', { class: 'tag' }, 'Rows are ranks, columns are files. Build the formation; the army does the rest.'),
-      h('h3', { style: { margin: '6px 0 0', color: '#8d97c4' } }, 'Play vs bot'),
-      h('div', { class: 'group' }, ...DIFFICULTIES.map((d) => h('button', { class: d === 'Normal' ? 'primary' : '', onclick: () => this.startMatch(d) }, d))),
-      h('div', { class: 'group' }, h('button', { onclick: () => this.startLab() }, '🧪 Battle Lab')),
-      h('div', { class: 'group' },
+      h('div', { class: 'tag' }, 'Send troops. Grow your army. Destroy the enemy base.'),
+      h('h3', { class: 'mh' }, '1. Choose your army'),
+      armies,
+      h('h3', { class: 'mh' }, '2. Choose difficulty and play'),
+      h('div', { class: 'group' }, ...(['Easy', 'Normal', 'Hard'] as Difficulty[]).map((d) => h('button', { class: d === 'Normal' ? 'primary' : '', onclick: () => this.startMatch(d) }, d))),
+      h('div', { class: 'howto', html: '<b>How to play.</b> Tap a unit at the bottom to add it to your army. Every 20 seconds your whole army sends a fresh copy of each unit, and survivors keep fighting, so your army keeps growing. Stronger units unlock at waves 5 and 10. Watch the strength bar at the top to see who is winning.' }),
+      h('div', { class: 'group small' },
         h('button', { class: settings.muted ? '' : 'on', onclick: (e: Event) => { settings.muted = !settings.muted; saveSettings(); (e.target as HTMLElement).classList.toggle('on', !settings.muted); (e.target as HTMLElement).textContent = settings.muted ? '🔇 Sound off' : '🔊 Sound on'; } }, settings.muted ? '🔇 Sound off' : '🔊 Sound on'),
-        h('button', { class: settings.shake ? 'on' : '', onclick: (e: Event) => { settings.shake = !settings.shake; saveSettings(); (e.target as HTMLElement).classList.toggle('on', settings.shake); } }, 'Screen shake'),
-        h('button', { class: settings.fps ? 'on' : '', onclick: (e: Event) => { settings.fps = !settings.fps; saveSettings(); setFpsCounter(settings.fps); (e.target as HTMLElement).classList.toggle('on', settings.fps); } }, 'FPS counter'),
-        h('button', { onclick: () => { settings.tipsSeen = {}; saveSettings(); toast('Tips will show again'); } }, 'Reset tips')),
-      h('div', { class: 'howto', html: `<b>How to play.</b> Buy unit cards and place them on your 8×10 grid. Every 20 s, each card spawns its unit on that spot and the army marches at the enemy base. Row 1 is your front line. Destroy the enemy base to win.` }),
+        h('button', { class: settings.fps ? 'on' : '', onclick: (e: Event) => { settings.fps = !settings.fps; saveSettings(); setFpsCounter(settings.fps); (e.target as HTMLElement).classList.toggle('on', settings.fps); } }, 'FPS'),
+        h('button', { onclick: () => this.startLab() }, '🧪 Lab')),
     );
     this.ui.append(menu);
   }
@@ -102,6 +116,7 @@ export class App {
     this.closeModal();
     this.sheet.toggle(false);
     this.ui.querySelectorAll('#menu, #hud, #bottombar, #labbar, .tip').forEach((e) => e.remove());
+    this.tips.stop();
     this.lab?.destroy();
     this.lab = null;
     this.ended = false;
@@ -111,17 +126,13 @@ export class App {
     this.teardown();
     sfx.unlock();
     this.lastDifficulty = d;
-    this.ctrl = new Controller('match', { difficulty: d });
+    this.ctrl = new Controller('match', { difficulty: d, army: this.army });
     this.scene.setController(this.ctrl);
     this.scene.recenter();
     this.buildHud();
     this.buildBottom();
-    this.ui.append(this.sheet.el);
-    this.sheet.editSide = 0;
-    this.sheet.tab = 'mine';
-    this.tips.show('waves');
-    toast(`Opponent: ${this.ctrl.personality} bot (${d})`, 2500);
-    this.sheet.toggle(true);
+    this.tips.start();
+    toast(`${RACES[this.ctrl.armies[0]].name} vs ${RACES[this.ctrl.armies[1]].name}`, 2500);
   }
 
   startLab() {
@@ -168,8 +179,20 @@ export class App {
         h('span', { class: 'stat gold' }, lab ? '∞' : gold(me.gold)),
         lab ? null : h('span', { class: 'stat', style: { color: '#9fe' } }, `+${Math.round(income)}`),
         h('span', { class: 'stat wave' }, `W${sim.wave + 1} ${Math.ceil(sim.timeToWave)}s`),
-        sim.beaconHolder >= 0 ? h('span', { class: 'stat', style: { color: sim.beaconHolder === 0 ? '#3fd0ff' : '#ff4d6a' } }, '◎') : null),
+        lab ? null : h('button', { class: 'iconbtn sm', onclick: () => { this.ctrl!.paused = !this.ctrl!.paused; this.renderHud(); }, 'aria-label': 'Pause' }, this.ctrl.paused ? '▶' : '⏸'),
+        lab ? null : h('button', { class: 'iconbtn sm', onclick: () => { const c = this.ctrl!; c.speed = c.speed === 1 ? 2 : c.speed === 2 ? 4 : 1; this.renderHud(); }, 'aria-label': 'Speed' }, `${this.ctrl.speed}×`)),
     );
+    if (!lab) {
+      // who is winning: total value of the living armies, as one tug-of-war bar
+      const a = sim.armyValue(0);
+      const b = sim.armyValue(1);
+      const share = a + b > 0 ? a / (a + b) : 0.5;
+      const lead = share > 0.58 ? 'You are winning' : share < 0.42 ? 'Enemy is stronger' : 'Even fight';
+      kids.push(h('div', { class: 'strength' },
+        h('span', { class: 'sn' }, `${sim.livingCount(0)}`),
+        h('div', { class: 'sbar' }, h('i', { style: { width: `${Math.round(share * 100)}%` } }), h('em', {}, lead)),
+        h('span', { class: 'sn red' }, `${sim.livingCount(1)}`)));
+    }
     const heroes = me.cards.filter((c) => c.hero);
     if (heroes.length) {
       const row = h('div', { class: 'heroes' });
@@ -180,7 +203,7 @@ export class App {
       }
       kids.push(row);
     }
-    if (me.skipped.length) kids.push(h('div', { class: 'skipnote' }, `${me.skipped.length} back-row card(s) skipped this wave (unit cap)`));
+    if (me.skipped.length) kids.push(h('div', { class: 'skipnote' }, `Army full: ${me.skipped.length} unit(s) could not join this wave`));
     patch(this.hud, ...kids);
     if (this.bottom && !lab) this.renderBottom();
   }
@@ -205,20 +228,55 @@ export class App {
     const ctrl = this.ctrl!;
     const sim = ctrl.sim;
     const s = sim.sides[0];
-    const t = sim.techAvailable(0);
-    const sig = JSON.stringify([Math.floor(s.gold), s.investCount, s.tech, t?.ready, ctrl.speed, ctrl.paused]);
+    const units = PHASE1_UNITS.filter((d) => d.race === ctrl.armies[0]).sort((a, b) => a.tier - b.tier || a.cost - b.cost);
+    const counts = new Map<string, number>();
+    for (const c of s.cards) counts.set(c.typeId, (counts.get(c.typeId) ?? 0) + 1);
+    const sig = JSON.stringify([s.tech, units.map((d) => [d.cost <= s.gold, counts.get(d.id) ?? 0])]);
     if (sig === this.bottomSig) return;
     this.bottomSig = sig;
-    const ic = investCost(s.investCount);
-    patch(this.bottom,
-      h('button', { class: 'formation', onclick: () => this.sheet.toggle() }, 'Formation'),
-      h('button', { disabled: s.gold < ic, onclick: () => { const r = this.cmd(() => sim.invest(0)); r.ok ? (sfx.buy(), toast(`Income +15/wave`)) : sfx.error(); } },
-        'Invest', h('small', {}, `+15 · ${ic}g`)),
-      h('button', { onclick: () => this.openTech() }, 'Tech', h('small', {}, t ? `T${t.tier === 2 ? 'II' : 'III'} · ${t.cost}g` : 'max')),
-      h('button', { onclick: () => this.openUpgrades() }, 'Upgrades', h('small', {}, 'units & heroes')),
-      h('button', { onclick: () => { ctrl.paused = !ctrl.paused; this.bottomSig = ''; this.renderBottom(); } }, ctrl.paused ? '▶' : '⏸'),
-      h('button', { onclick: () => { ctrl.speed = ctrl.speed === 1 ? 2 : ctrl.speed === 2 ? 4 : 1; this.bottomSig = ''; this.renderBottom(); } }, `${ctrl.speed}×`),
-    );
+    patch(this.bottom, ...units.map((d) => {
+      const locked = d.tier > s.tech;
+      const n = counts.get(d.id) ?? 0;
+      const btn = h('button', { class: 'unit' + (locked ? ' locked' : '') + (!locked && d.cost > s.gold ? ' poor' : ''), 'aria-label': d.name,
+        onclick: () => this.buyUnit(d.id) },
+        h('img', { src: iconUrl(d.id, 0) }),
+        n ? h('b', { class: 'count' }, `×${n}`) : null,
+        h('span', { class: 'nm' }, d.name),
+        h('small', {}, locked ? `Wave ${d.tier === 2 ? AUTO_TECH.t2 : AUTO_TECH.t3}` : `${d.cost}g`));
+      longPress(btn, () => this.openInfo(d.id, null, 0));
+      return btn;
+    }));
+  }
+
+  /** One tap: pay and add the unit to the army; it joins every wave from the next one on. */
+  buyUnit(typeId: string) {
+    const sim = this.ctrl!.sim;
+    const s = sim.sides[0];
+    const d = UNIT_BY_ID[typeId];
+    if (d.tier > s.tech) {
+      sfx.error();
+      toast(`${d.name} unlocks at wave ${d.tier === 2 ? AUTO_TECH.t2 : AUTO_TECH.t3}`);
+      return;
+    }
+    if (s.gold < d.cost) {
+      sfx.error();
+      toast(`Need ${d.cost - Math.floor(s.gold)} more gold`);
+      return;
+    }
+    const spot = autoSpot(sim, 0, d);
+    if (!spot) {
+      sfx.error();
+      toast('Your army is full');
+      return;
+    }
+    const r = this.cmd(() => sim.placeCard(0, typeId, spot.col, spot.row));
+    if (r.ok) {
+      sfx.buy();
+      this.tips.bought();
+    } else {
+      sfx.error();
+      toast(r.reason ?? '');
+    }
   }
 
   // ───────────────────────────── modals ─────────────────────────────
@@ -228,8 +286,9 @@ export class App {
     const m = h('div', { class: 'modal' + (center ? ' center' : '') });
     const bg = h('div', { class: 'modal-bg', onclick: (e: Event) => { if (e.target === bg) this.closeModal(); } }, m);
     const wasPaused = this.ctrl?.paused ?? false;
-    if (pause && this.ctrl) this.ctrl.paused = true;
-    (bg as any)._unpause = pause && !wasPaused;
+    const doPause = (pause || this.ctrl?.mode === 'match') && !!this.ctrl && this.ctrl.sim.winner === -1;
+    if (doPause) this.ctrl!.paused = true;
+    (bg as any)._unpause = doPause && !wasPaused;
     this.modal = bg;
     const rerender = () => {
       const st = m.scrollTop;
@@ -296,6 +355,10 @@ export class App {
       h('div', { class: 'tags' }, ...unitTags(d).map((t) => h('span', { class: 'chip' }, TAG_LABEL[t] ?? t)), d.detector ? h('span', { class: 'chip' }, `spots ${d.detector}`) : null),
       h('div', { class: 'ability' }, d.abilityText || 'No special ability.', h('div', { class: 'sub', style: { marginTop: '4px' } }, `Trait: ${race.trait}`)),
     );
+    if (!lab) {
+      m.append(h('div', { class: 'btnrow' }, h('button', { class: 'primary', onclick: () => this.closeModal() }, 'Close')));
+      return;
+    }
     if (a) {
       m.append(h('h3', {}, 'Damage per hit (after base armour)'));
       const chart = h('div', { class: 'chart' });
@@ -305,7 +368,6 @@ export class App {
       bodies.forEach((b, i) => chart.append(h('span', {}, BODY_NAME[b]), h('i', { style: { width: `${(vals[i] / mx) * 100}%` } }), h('span', {}, fmt(vals[i]))));
       m.append(chart);
     }
-    m.append(h('div', { class: 'sub', style: { marginTop: '6px' } }, 'Mastery: unlocks in Phase 2.'));
 
     if (own && (card || s.cards.some((c) => c.typeId === typeId) || lab)) {
       m.append(h('h3', {}, hero ? 'Hero upgrades (own tracks)' : 'Type upgrades (all copies)'));
@@ -468,6 +530,13 @@ export class App {
     return el;
   }
 }
+
+const ARMY_ICON: Record<RaceId, string> = { cog: 'anvil', bloom: 'canopyWhale', gloam: 'mourningGiant' };
+const ARMY_BLURB: Record<RaceId, string> = {
+  cog: 'Tanks and tough infantry. Slow, heavily armoured.',
+  bloom: 'Fast light troops, medics and a helicopter. Heals itself.',
+  gloam: 'Robots and drones. Strikes from camouflage.',
+};
 
 function cap(s: string) {
   return s[0].toUpperCase() + s.slice(1);

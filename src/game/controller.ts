@@ -1,6 +1,8 @@
 import { DT } from '../data/balance';
 import { Bot, type Difficulty, incomeMultFor, PERSONALITIES, type Personality } from '../ai/bot';
 import { Sim } from '../sim/world';
+import { RACE_IDS } from '../data/races';
+import type { RaceId } from '../data/types';
 
 export type Mode = 'match' | 'lab';
 
@@ -19,12 +21,14 @@ export class Controller {
   alpha = 0;
   sinks: EventSink[] = [];
   personality: Personality | null = null;
+  /** The army each side plays (Phase 3: one army per side). */
+  armies: [RaceId, RaceId] = ['cog', 'bloom'];
   difficulty: Difficulty = 'Normal';
   seed: number;
   /** Lab: per-step callback count. */
   private stepRequests = 0;
 
-  constructor(mode: Mode, opts: { seed?: number; difficulty?: Difficulty; personality?: Personality } = {}) {
+  constructor(mode: Mode, opts: { seed?: number; difficulty?: Difficulty; personality?: Personality; army?: RaceId } = {}) {
     this.mode = mode;
     this.seed = opts.seed ?? ((Date.now() ^ (Math.random() * 1e9)) >>> 0);
     if (mode === 'match') {
@@ -32,7 +36,11 @@ export class Controller {
       this.sim = new Sim({ seed: this.seed, incomeMult: [1, incomeMultFor(this.difficulty)] });
       const p = opts.personality ?? PERSONALITIES[this.seed % PERSONALITIES.length];
       this.personality = p;
-      this.bot = new Bot(this.sim, 1, p, this.difficulty, this.seed);
+      this.bot = new Bot(this.sim, 1, p, this.difficulty, this.seed, true);
+      const mine = opts.army ?? 'cog';
+      const others = RACE_IDS.filter((r) => r !== mine);
+      this.armies = [mine, others[this.seed % others.length]];
+      this.bot.race = this.armies[1];
     } else {
       this.sim = new Sim({ seed: this.seed, lab: true });
     }

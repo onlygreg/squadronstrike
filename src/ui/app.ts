@@ -46,11 +46,17 @@ export class App {
       type: Phaser.AUTO,
       parent: 'game',
       backgroundColor: '#070a14',
-      scale: { mode: Phaser.Scale.RESIZE, width: window.innerWidth, height: window.innerHeight },
+      // render at the phone's real pixel density so art stays sharp
+      scale: { mode: Phaser.Scale.NONE, width: window.innerWidth * this.scene.dpr, height: window.innerHeight * this.scene.dpr, zoom: 1 / this.scene.dpr },
       render: { antialias: true, pixelArt: false },
       input: { activePointers: 3 },
       scene: [this.scene],
       fps: { target: 60 },
+    });
+    window.addEventListener('resize', () => {
+      const d = this.scene.dpr;
+      this.game.scale.resize(window.innerWidth * d, window.innerHeight * d);
+      this.game.scale.setZoom(1 / d);
     });
     window.setInterval(() => this.tick(), 200);
     document.addEventListener('pointerdown', () => sfx.unlock(), { capture: true });

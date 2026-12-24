@@ -6,8 +6,8 @@ import type { UnitDef } from '../data/types';
 import { ROLE } from '../ai/bot';
 
 export const RES = 2;
-export const TEAM = ['#3fb6ff', '#ff4d5e'] as const;
-export const TEAM_HEX = [0x3fb6ff, 0xff4d5e] as const;
+export const TEAM = ['#27eeff', '#ff2f7a'] as const;
+export const TEAM_HEX = [0x27eeff, 0xff2f7a] as const;
 export const INK = '#1d1530';
 
 type Ctx = CanvasRenderingContext2D;

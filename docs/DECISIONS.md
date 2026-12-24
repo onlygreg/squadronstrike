@@ -292,3 +292,7 @@ rebuilds when a card's affordability changes. Checked with a headless phone test
 - The canvas now renders at the phone's device pixel ratio (it rendered at 1x before, which blurred everything on iPhone).
 - Team colours are cyan for you and hot pink for the enemy, as light strips on the units and rings under them.
 - Sample only: rifleman, tank and drone. The other 15 units still use the old drawings until Greg approves the look.
+
+## Phase 3c: all units in 3D and a matching interface (2026-12-24)
+- Greg approved the 3D direction ("Yes but it's too dark"), so all 18 units are now Blender renders (tools/render3d/units.py), each with an icon rendered from a 3/4 front view for the build panel and menu.
+- Greg: "the buttons and everything need the same aesthetic". The interface got one theme layer at the end of src/ui/style.css instead of a rewrite: dark glass panels, cut corners (clip-path), thin neon edges (cyan you, pink enemy, violet neutral), uppercase tracked labels, monospaced numbers, segmented glowing health bars, amber money. Emoji were replaced with inline SVG line icons. The menu shows the rendered battlefield behind a dark wash. Buttons stay at least 38 to 40 px tall for thumbs.

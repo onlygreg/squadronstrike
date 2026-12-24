@@ -22,5 +22,125 @@
   "oy": 0.62,
   "topPx": 26.658367958872198,
   "res": 3.0
+ },
+ "rivetjack": {
+  "cellW": 160,
+  "cellH": 207,
+  "ox": 0.5,
+  "oy": 0.8,
+  "topPx": 126.62724780464293,
+  "res": 3.0
+ },
+ "sootSapper": {
+  "cellW": 160,
+  "cellH": 207,
+  "ox": 0.5,
+  "oy": 0.8,
+  "topPx": 126.62724780464293,
+  "res": 3.0
+ },
+ "gatling": {
+  "cellW": 252,
+  "cellH": 365,
+  "ox": 0.5,
+  "oy": 0.66,
+  "topPx": 86.63969586633463,
+  "res": 3.0
+ },
+ "mossling": {
+  "cellW": 185,
+  "cellH": 213,
+  "ox": 0.5,
+  "oy": 0.8,
+  "topPx": 126.62724780464293,
+  "res": 3.0
+ },
+ "thornspitter": {
+  "cellW": 160,
+  "cellH": 207,
+  "ox": 0.5,
+  "oy": 0.8,
+  "topPx": 126.62724780464293,
+  "res": 3.0
+ },
+ "sapTender": {
+  "cellW": 160,
+  "cellH": 207,
+  "ox": 0.5,
+  "oy": 0.8,
+  "topPx": 126.62724780464293,
+  "res": 3.0
+ },
+ "sporelobber": {
+  "cellW": 202,
+  "cellH": 232,
+  "ox": 0.5,
+  "oy": 0.78,
+  "topPx": 126.62724780464293,
+  "res": 3.0
+ },
+ "truffleHound": {
+  "cellW": 202,
+  "cellH": 232,
+  "ox": 0.5,
+  "oy": 0.78,
+  "topPx": 126.62724780464293,
+  "res": 3.0
+ },
+ "canopyWhale": {
+  "cellW": 302,
+  "cellH": 408,
+  "ox": 0.5,
+  "oy": 0.55,
+  "topPx": 53.316735917744396,
+  "res": 3.0
+ },
+ "lantern": {
+  "cellW": 134,
+  "cellH": 148,
+  "ox": 0.5,
+  "oy": 0.72,
+  "topPx": 73.31051188689854,
+  "res": 3.0
+ },
+ "ashmoth": {
+  "cellW": 185,
+  "cellH": 166,
+  "ox": 0.5,
+  "oy": 0.6,
+  "topPx": 26.658367958872198,
+  "res": 3.0
+ },
+ "hushblade": {
+  "cellW": 160,
+  "cellH": 207,
+  "ox": 0.5,
+  "oy": 0.8,
+  "topPx": 126.62724780464293,
+  "res": 3.0
+ },
+ "duskwing": {
+  "cellW": 235,
+  "cellH": 212,
+  "ox": 0.5,
+  "oy": 0.55,
+  "topPx": 26.658367958872198,
+  "res": 3.0
+ },
+ "lampSnuffer": {
+  "cellW": 202,
+  "cellH": 262,
+  "ox": 0.5,
+  "oy": 0.7,
+  "topPx": 93.30428785605268,
+  "res": 3.0
+ },
+ "mourningGiant": {
+  "cellW": 336,
+  "cellH": 504,
+  "ox": 0.5,
+  "oy": 0.7,
+  "topPx": 226.59612765041365,
+  "res": 3.0
  }
 }

@@ -21,6 +21,16 @@ import { Tips } from './tips';
 
 const TRACK_LABEL: Record<Track, string> = { atk: 'Attack', arm: 'Armour', spd: 'Speed', hp: 'HP' };
 
+/** Line icons for the HUD, drawn as inline SVG so they match the neon style (no emoji). */
+const svg = (d: string) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter">${d}</svg>`;
+const ICON = {
+  sound: svg('<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>'),
+  muted: svg('<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9l5 6M21 9l-5 6"/>'),
+  menu: svg('<path d="M4 6h16M4 12h16M4 18h10"/>'),
+  pause: svg('<path d="M8 5v14M16 5v14"/>'),
+  play: svg('<path d="M7 5l12 7-12 7z"/>'),
+};
+
 export class App {
   ui: HTMLElement;
   game!: Phaser.Game;
@@ -110,11 +120,11 @@ export class App {
       armies,
       h('h3', { class: 'mh' }, '2. Choose difficulty and play'),
       h('div', { class: 'group' }, ...(['Easy', 'Normal', 'Hard'] as Difficulty[]).map((d) => h('button', { class: d === 'Normal' ? 'primary' : '', onclick: () => this.startMatch(d) }, d))),
-      h('div', { class: 'howto', html: '<b>How to play.</b> Tap a unit at the bottom to add it to your army. Every 20 seconds your whole army sends a fresh copy of each unit, and survivors keep fighting, so your army keeps growing. Stronger units unlock at waves 5 and 10. Watch the strength bar at the top to see who is winning.' }),
+      h('div', { class: 'howto', html: '<b>How to play.</b> Pick a unit at the bottom, then tap a tile on your grid to place it. Every 20 seconds your whole army sends a fresh copy of each unit, and survivors keep fighting, so your army keeps growing. Stronger units unlock at waves 5 and 10. Watch the strength bar at the top to see who is winning.' }),
       h('div', { class: 'group small' },
-        h('button', { class: settings.muted ? '' : 'on', onclick: (e: Event) => { settings.muted = !settings.muted; saveSettings(); (e.target as HTMLElement).classList.toggle('on', !settings.muted); (e.target as HTMLElement).textContent = settings.muted ? '🔇 Sound off' : '🔊 Sound on'; } }, settings.muted ? '🔇 Sound off' : '🔊 Sound on'),
+        h('button', { class: settings.muted ? '' : 'on', onclick: (e: Event) => { settings.muted = !settings.muted; saveSettings(); (e.target as HTMLElement).classList.toggle('on', !settings.muted); (e.target as HTMLElement).textContent = settings.muted ? 'Sound off' : 'Sound on'; } }, settings.muted ? 'Sound off' : 'Sound on'),
         h('button', { class: settings.fps ? 'on' : '', onclick: (e: Event) => { settings.fps = !settings.fps; saveSettings(); setFpsCounter(settings.fps); (e.target as HTMLElement).classList.toggle('on', settings.fps); } }, 'FPS'),
-        h('button', { onclick: () => this.startLab() }, '🧪 Lab')),
+        h('button', { onclick: () => this.startLab() }, 'Lab')),
     );
     this.ui.append(menu);
   }
@@ -182,14 +192,14 @@ export class App {
     kids.push(
       h('div', { class: 'row' },
         bar('red', foe.bastionHp, lab ? 'Red' : 'Enemy'),
-        h('button', { class: 'iconbtn', onclick: () => { settings.muted = !settings.muted; saveSettings(); this.renderHud(); }, 'aria-label': 'Mute' }, settings.muted ? '🔇' : '🔊'),
-        h('button', { class: 'iconbtn', onclick: () => this.confirmMenu(), 'aria-label': 'Menu' }, '☰')),
+        h('button', { class: 'iconbtn', onclick: () => { settings.muted = !settings.muted; saveSettings(); this.renderHud(); }, 'aria-label': 'Mute', html: settings.muted ? ICON.muted : ICON.sound }),
+        h('button', { class: 'iconbtn', onclick: () => this.confirmMenu(), 'aria-label': 'Menu', html: ICON.menu })),
       h('div', { class: 'row', style: { marginTop: '4px' } },
         bar('blue', me.bastionHp, lab ? 'Blue' : 'You'),
         h('span', { class: 'stat gold' }, lab ? '∞' : gold(me.gold)),
         lab ? null : h('span', { class: 'stat', style: { color: '#9fe' } }, `+${Math.round(income)}`),
         h('span', { class: 'stat wave' }, `W${sim.wave + 1} ${Math.ceil(sim.timeToWave)}s`),
-        lab ? null : h('button', { class: 'iconbtn sm', onclick: () => { this.ctrl!.paused = !this.ctrl!.paused; this.renderHud(); }, 'aria-label': 'Pause' }, this.ctrl.paused ? '▶' : '⏸'),
+        lab ? null : h('button', { class: 'iconbtn sm', onclick: () => { this.ctrl!.paused = !this.ctrl!.paused; this.renderHud(); }, 'aria-label': 'Pause', html: this.ctrl.paused ? ICON.play : ICON.pause }),
         lab ? null : h('button', { class: 'iconbtn sm', onclick: () => { const c = this.ctrl!; c.speed = c.speed === 1 ? 2 : c.speed === 2 ? 4 : 1; this.renderHud(); }, 'aria-label': 'Speed' }, `${this.ctrl.speed}×`)),
     );
     if (!lab) {

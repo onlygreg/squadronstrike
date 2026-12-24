@@ -6,7 +6,8 @@ import { baseArt, NEON, NRES, paintGround } from './neon';
 import UNITS3D from './units3d.json';
 import FIELD3D from './field3d.json';
 
-interface Meta3D { cellW: number; cellH: number; ox: number; oy: number; topPx: number; res: number }
+interface Meta3D { cellW: number; cellH: number; ox: number; oy: number; topPx: number; res: number; die?: number }
+import { boltTexture, debrisTexture, fireTexture, flashTexture, glowTexture, scorchTexture, shellTexture, smokeTexture, sparkTexture, tracerTexture } from './fx';
 import { UNIT_BY_ID } from '../data/units';
 import type { Controller } from '../game/controller';
 import type { Sim } from '../sim/world';
@@ -15,7 +16,7 @@ import { settings } from '../ui/settings';
 import { buildSheet, FRAMES, hasRig } from './rigs';
 import { sfx } from '../ui/audio';
 import {
-  blobShadow, cloudTexture, powTexture, puffTexture, RES, shotTexture, TEAM_HEX, unitArt,
+  blobShadow, cloudTexture, RES, TEAM_HEX, unitArt,
 } from './sideArt';
 import { backlineTexture, bunkerTexture, craterTexture, frontlineTexture, skylineTexture, smokeColumnTexture, warSkyTexture } from './warScene';
 
@@ -51,8 +52,16 @@ export const PY = (y: number) => (FIELD_H - y) * TV - hg(y);
 /** On-screen cell size (CSS px) at zoom 1: about 11 cells across a portrait iPhone. */
 const BASE_SCALE = 0.66;
 
-interface Proj { img: Phaser.GameObjects.Image; active: boolean; t: number; dur: number; x0: number; y0: number; x1: number; y1: number; arc: number; boom: boolean; spin: boolean }
-interface Fx { img: Phaser.GameObjects.Image; active: boolean; t: number; dur: number; vx: number; vy: number; g: number; s0: number; s1: number; a0: number; rot: number; floor?: number; rotMax?: number }
+interface Proj { img: Phaser.GameObjects.Image; active: boolean; t: number; dur: number; x0: number; y0: number; x1: number; y1: number; arc: number; boom: boolean; spin: boolean; impact: 'spark' | 'dust' | 'zap' | 'none'; trail: boolean; tint: number }
+interface Fx {
+  img: Phaser.GameObjects.Image; active: boolean; t: number; dur: number; vx: number; vy: number; g: number; s0: number; s1: number; a0: number; rot: number; floor?: number; rotMax?: number;
+  /** turn the sprite to face its velocity (sparks, debris) */ align?: boolean;
+  /** play these frames once over the first part of its life */ frames?: string[]; fps?: number;
+  /** vertical squash (ground glows and decals lie flat) */ sy?: number;
+  /** share of life before fading out (default 0.6) */ hold?: number;
+  /** horizontal drag per second (smoke slows down) */ drag?: number;
+}
+interface FxOpt { add?: boolean; align?: boolean; depth?: number; delay?: number; sy?: number; hold?: number; drag?: number }
 interface Body {
   img: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Image; key: string; seen: number; flashUntil: number; lungeAt: number;
   tag: Phaser.GameObjects.Text | null; top: number; lift: number; scale: number; side: 0 | 1;
@@ -60,7 +69,7 @@ interface Body {
 interface Art { key: string; ox: number; oy: number; top: number; animated: boolean; flip: boolean; /** extra scale for art baked at another resolution */ k: number }
 
 const MAX_PROJ = 360;
-const MAX_FX = 320;
+const MAX_FX = 700;
 const MAX_CORPSE = 60;
 
 export interface Overlays { ranges: boolean; boxes: boolean; detect: boolean }
@@ -128,6 +137,7 @@ export class BattleScene extends Phaser.Scene {
       for (const side of [0, 1]) {
         const k = `u3_${id}_${side}`;
         if (this.textures.exists(k)) this.textures.remove(k);
+        if (this.textures.exists(`u3d_${id}_${side}`)) this.textures.remove(`u3d_${id}_${side}`);
         for (const [ak, a] of this.arts) if (a.key === k) this.arts.delete(ak);
       }
     }
@@ -135,6 +145,8 @@ export class BattleScene extends Phaser.Scene {
     for (const id of want) for (const side of [0, 1]) {
       const k = `u3_${id}_${side}`;
       if (!this.textures.exists(k)) { this.load.image(k, `units/${id}_${side}.png`); queued++; }
+      const m = (UNITS3D as Record<string, Meta3D>)[id];
+      if (m.die && !this.textures.exists(`u3d_${id}_${side}`)) { this.load.spritesheet(`u3d_${id}_${side}`, `units/${id}_${side}_die.png`, { frameWidth: m.cellW, frameHeight: m.cellH }); queued++; }
     }
     if (!queued) { done(); return; }
     this.load.once('complete', () => done());
@@ -162,28 +174,33 @@ export class BattleScene extends Phaser.Scene {
       x.stroke();
       tex.addCanvas('tshadow', c);
     }
-    tex.addCanvas('pow', powTexture());
-    tex.addCanvas('puff', puffTexture());
-    tex.addCanvas('bullet', shotTexture('bullet'));
-    tex.addCanvas('orb', shotTexture('orb'));
-    tex.addCanvas('shell', shotTexture('shell'));
+    tex.addCanvas('glow', glowTexture());
+    tex.addCanvas('flash', flashTexture());
+    tex.addCanvas('tracer', tracerTexture());
+    tex.addCanvas('bolt', boltTexture());
+    tex.addCanvas('spark', sparkTexture());
+    tex.addCanvas('scorch', scorchTexture());
+    tex.addCanvas('debris', debrisTexture());
+    tex.addCanvas('shell', shellTexture());
+    for (let i = 0; i < 4; i++) tex.addCanvas(`smoke${i}`, smokeTexture(11 + i * 17));
+    for (let i = 0; i < 3; i++) tex.addCanvas(`fire${i}`, fireTexture(5 + i * 23));
 
     this.drawScenery();
     this.zoneG = this.add.graphics().setDepth(60);
-    this.beamG = this.add.graphics().setDepth(640);
+    this.beamG = this.add.graphics().setDepth(640).setBlendMode(Phaser.BlendModes.ADD);
     this.hpG = this.add.graphics().setDepth(700);
     this.ovG = this.add.graphics().setDepth(720);
 
     for (let i = 0; i < MAX_PROJ; i++) {
-      const img = this.add.image(0, 0, 'bullet').setVisible(false).setDepth(620);
-      this.projs.push({ img, active: false, t: 0, dur: 0, x0: 0, y0: 0, x1: 0, y1: 0, arc: 0, boom: false, spin: false });
+      const img = this.add.image(0, 0, 'tracer').setVisible(false).setDepth(620);
+      this.projs.push({ img, active: false, t: 0, dur: 0, x0: 0, y0: 0, x1: 0, y1: 0, arc: 0, boom: false, spin: false, impact: 'none', trail: false, tint: 0xffffff });
     }
     for (let i = 0; i < MAX_FX; i++) {
-      const img = this.add.image(0, 0, 'puff').setVisible(false).setDepth(660);
+      const img = this.add.image(0, 0, 'glow').setVisible(false).setDepth(660);
       this.fxs.push({ img, active: false, t: 0, dur: 0, vx: 0, vy: 0, g: 0, s0: 1, s1: 1, a0: 1, rot: 0 });
     }
     for (let i = 0; i < MAX_CORPSE; i++) {
-      const img = this.add.image(0, 0, 'puff').setVisible(false).setDepth(300);
+      const img = this.add.image(0, 0, 'glow').setVisible(false).setDepth(300);
       this.corpses.push({ img, active: false, t: 0, dur: 0, vx: 0, vy: 0, g: 0, s0: 1, s1: 1, a0: 1, rot: 0 });
     }
 
@@ -295,7 +312,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private drawGrid(sim: Sim) {
-    const sig = JSON.stringify([this.placing, sim.sides.map((s) => s.cards.map((c) => [c.id, c.col, c.row]))]);
+    const sig = JSON.stringify([this.placing, sim.sides.map((s) => s.cards.map((c) => [c.id, c.col, c.row])), sim.sides.map((s) => s.ranks)]);
     if (sig === this.gridSig) return;
     this.gridSig = sig;
     const g = this.gridG;
@@ -303,9 +320,12 @@ export class BattleScene extends Phaser.Scene {
     for (const side of [0, 1] as const) {
       const cards = sim.sides[side].cards;
       const taken = new Set<string>();
+      const rankAt = new Map<string, number>();
       for (const c of cards) {
         const f = footprint(UNIT_BY_ID[c.typeId]);
         for (let dc = 0; dc < f; dc++) for (let dr = 0; dr < f; dr++) taken.add(`${c.col + dc},${c.row + dr}`);
+        const rk = sim.rankOf(side, c.typeId);
+        if (rk > 1) rankAt.set(`${c.col},${c.row}`, rk);
       }
       for (let row = 1; row <= GRID_ROWS; row++) {
         for (let col = 0; col < GRID_COLS; col++) {
@@ -326,6 +346,14 @@ export class BattleScene extends Phaser.Scene {
           }
           g.lineStyle(occ ? 1.8 : 1.2, tc, occ ? 1 : hot ? 0.9 : 0.35);
           g.strokeRoundedRect(x0, y0, x1 - x0, y1 - y0, 4);
+          // unit level: gold chevrons in the tile's near corner
+          const rk = rankAt.get(`${col},${row}`) ?? 0;
+          for (let i = 0; i < rk - 1; i++) {
+            const bx = side === 0 ? x0 + 5 : x1 - 17;
+            const by = (side === 0 ? y1 - 6 : y0 + 12) - i * 5;
+            g.lineStyle(2.4, 0xffc23d, 1);
+            g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + 6, by - 4); g.lineTo(bx + 12, by); g.strokePath();
+          }
         }
       }
     }
@@ -522,13 +550,16 @@ export class BattleScene extends Phaser.Scene {
             // shot at a Bastion: aim at the fort wall
             to = this.baseHitPoint(e.side === 0 ? 1 : 0, e.id);
           } else to = tb ? this.chest(e.x2, e.y2, e.value, e.big) : [PX(e.x2), PY(e.y2) - (e.big ? FLY : 0) - 22];
-          this.spawnProj(e.dtype, from, to);
+          const su = this.ctrl?.sim.byId.get(e.id);
+          const tu = tb ? this.ctrl?.sim.byId.get(e.value) : undefined;
+          const sa = su?.def.attack;
+          this.spawnProj(e.dtype, from, to, !!sa && (!!sa.minRange || sa.range >= 6) && e.dtype === 'blast', tu ? tu.def.body : 'none', !!su && su.def.tier === 3, e.side as 0 | 1);
           if (e.dtype !== 'turret') sfx.shot(e.dtype);
           break;
         }
         case 'spark': {
           const [x, y] = [PX(e.x), PY(e.y) - 26];
-          this.spawnFx('pow', x, y, 0, 0, 0, 0.2, 0.12, 0.3, 1, 0xdde4ff);
+          this.sparks(x, y, 3, 0xffe2a8);
           sfx.clink();
           break;
         }
@@ -560,7 +591,7 @@ export class BattleScene extends Phaser.Scene {
           sfx.wave();
           break;
         case 'heal':
-          this.spawnFx('puff', PX(e.x), PY(e.y) - 40, 0, -40, 0, 0.6, 0.18, 0.08, 0.9, 0x7dffb0);
+          if (!this.lowFx) this.spawnFx('glow', PX(e.x), PY(e.y) - 30, 0, -30, 0, 0.6, 0.35, 0.15, 0.7, 0x7dffb0, 0, { add: true });
           break;
         case 'pounce':
           this.dust(PX(e.x2), PY(e.y2), 0.6, 5);
@@ -576,12 +607,17 @@ export class BattleScene extends Phaser.Scene {
     this.shake = Math.min(10, this.shake + n);
   }
 
-  private spawnProj(dtype: string, from: [number, number], to: [number, number]) {
+  /**
+   * One shot. Rifles and cannons fire fast tracers with a muzzle flash that briefly lights the ground;
+   * mortars lob a shell trailing smoke; energy weapons fire a glowing bolt. Hits spark on armour.
+   */
+  private spawnProj(dtype: string, from: [number, number], to: [number, number], lob: boolean, body: string, heavyGun: boolean, side: 0 | 1) {
     const p = this.projs.find((q) => !q.active);
     if (!p) return;
     const [x0, y0] = from;
     const [x1, y1] = to;
     const d = Math.hypot(x1 - x0, y1 - y0) / T;
+    const ang = Math.atan2(y1 - y0, x1 - x0);
     p.active = true;
     p.t = 0;
     p.x0 = x0;
@@ -590,36 +626,83 @@ export class BattleScene extends Phaser.Scene {
     p.y1 = y1;
     p.boom = false;
     p.spin = false;
+    p.trail = false;
+    p.arc = 0;
+    p.impact = body === 'heavy' ? 'spark' : body === 'none' ? 'none' : 'dust';
     const img = p.img;
-    img.setVisible(true).setAlpha(1).setRotation(0);
-    if (dtype === 'pierce' || dtype === 'turret') {
-      img.setTexture('bullet').setScale(dtype === 'turret' ? 0.9 : 0.55).setTint(dtype === 'turret' ? 0x9a9aa8 : 0xffe08a);
-      p.dur = Math.max(0.06, d / 28);
-      p.arc = dtype === 'turret' ? 40 : 0;
-      img.setRotation(Math.atan2(y1 - y0, x1 - x0));
-      if (dtype === 'turret') {
-        img.setTexture('shell').setScale(0.9);
-        p.dur = 0.35 + d * 0.03;
-        p.spin = true;
-      }
+    img.setVisible(true).setAlpha(1).setRotation(ang).setBlendMode(Phaser.BlendModes.ADD).setOrigin(1, 0.5);
+    let flashTint = 0xffc070;
+    let flashSize = 0.45;
+    if (dtype === 'turret' || (dtype === 'blast' && !lob)) {
+      // cannon: heavy orange tracer, big flash
+      img.setTexture('tracer').setScale(1.1, 1.6).setTint(0xffa040);
+      p.tint = 0xffa040;
+      p.dur = Math.max(0.08, d / 26);
+      p.impact = 'spark';
+      flashSize = dtype === 'turret' || heavyGun ? 1.1 : 0.8;
+      if (dtype === 'turret') p.boom = true;
     } else if (dtype === 'blast') {
-      img.setTexture('shell').setScale(0.7).setTint(0x4a4f63);
-      p.dur = 0.3 + d * 0.05;
-      p.arc = Math.min(120, 30 + d * 18);
+      // mortar / artillery: dark shell on a high arc with a smoke trail
+      img.setTexture('shell').setScale(1.1).setTint(0xffffff).setBlendMode(Phaser.BlendModes.NORMAL).setOrigin(0.5);
+      p.dur = 0.45 + d * 0.06;
+      p.arc = Math.min(150, 40 + d * 20);
       p.boom = true;
-      p.spin = true;
+      p.trail = true;
+      p.impact = 'none';
+      flashSize = 0.7;
+    } else if (dtype === 'arcane') {
+      // energy weapon: a glowing bolt in a colder colour
+      const c = side === 0 ? 0x7ef6ff : 0xff7ad0;
+      img.setTexture('bolt').setScale(0.9, 0.8).setTint(c);
+      p.tint = c;
+      p.dur = Math.max(0.1, d / 14);
+      p.impact = 'zap';
+      flashTint = c;
+      flashSize = 0.5;
     } else {
-      img.setTexture('orb').setScale(0.8).setTint(0x5fe8ff);
-      p.dur = Math.max(0.08, d / 12);
-      p.arc = 0;
+      // rifles: thin pale-gold tracer
+      img.setTexture('tracer').setScale(0.9, 1.0).setTint(0xffe0a0);
+      p.tint = 0xffe0a0;
+      p.dur = Math.max(0.07, d / 30);
+    }
+    if (!this.lowFx || flashSize >= 0.8 || Math.random() < 0.35) {
+      this.spawnFx('flash', x0, y0, 0, 0, 0, 0.08, flashSize, flashSize * 1.1, 1, flashTint, 0, { add: true, depth: 650 });
+      (this.fxs.find((f) => f.active && f.img.texture.key === 'flash' && f.t === 0) ?? { img: null })?.img?.setRotation(ang).setOrigin(0.15, 0.5);
+      // the flash lights the ground around the shooter for a moment
+      if (!this.lowFx) this.spawnFx('glow', x0, y0 + 22, 0, 0, 0, 0.08, flashSize * 2.2, flashSize * 2.4, 0.55, flashTint, 0, { add: true, depth: 58, sy: 0.45 });
     }
   }
 
-  private spawnFx(key: string, x: number, y: number, vx: number, vy: number, g: number, dur: number, s0: number, s1: number, a0: number, tint = -1, rot = 0) {
+  /** Hot sparks thrown off a hit on armour. */
+  private sparks(x: number, y: number, n: number, tint: number) {
+    if (this.lowFx) n = Math.min(n, 1);
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
+      const v = 140 + Math.random() * 160;
+      this.spawnFx('spark', x, y, Math.cos(a) * v, Math.sin(a) * v, 600, 0.22 + Math.random() * 0.12, 0.7, 0.4, 1, tint, 0, { add: true, align: true, depth: 655 });
+    }
+    if (!this.lowFx) this.spawnFx('glow', x, y, 0, 0, 0, 0.07, 0.25, 0.4, 0.9, tint, 0, { add: true, depth: 655 });
+  }
+
+  /** Soft smoke puff. */
+  private smoke(x: number, y: number, vx: number, vy: number, dur: number, s0: number, s1: number, a0: number, tint: number, delay = 0, depth = 662) {
+    const k = `smoke${(this.frameNo + Math.floor(x + y)) & 3}`;
+    this.spawnFx(k, x, y, vx, vy, -8, dur, s0, s1, a0, tint, (Math.random() - 0.5) * 0.6, { depth, delay, hold: 0.25, drag: 0.6 });
+  }
+
+  private spawnFx(key: string, x: number, y: number, vx: number, vy: number, g: number, dur: number, s0: number, s1: number, a0: number, tint = -1, rot = 0, o: FxOpt = {}) {
     const f = this.fxs.find((q) => !q.active);
     if (!f) return;
     f.active = true;
-    f.t = 0;
+    f.t = -(o.delay ?? 0);
+    f.align = o.align;
+    f.sy = o.sy;
+    f.hold = o.hold;
+    f.drag = o.drag;
+    f.frames = undefined;
+    f.floor = undefined;
+    f.rotMax = undefined;
+    f.img.setBlendMode(o.add ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL).setDepth(o.depth ?? 660).setOrigin(0.5);
     f.dur = dur;
     f.vx = vx;
     f.vy = vy;
@@ -628,77 +711,127 @@ export class BattleScene extends Phaser.Scene {
     f.s1 = s1;
     f.a0 = a0;
     f.rot = rot;
-    f.img.setTexture(key).setPosition(x, y).setVisible(true).setScale(s0).setAlpha(a0).setRotation(0);
+    f.img.setTexture(key).setPosition(x, y).setVisible(f.t >= 0).setScale(s0, s0 * (o.sy ?? 1)).setAlpha(a0).setRotation(0);
     if (tint >= 0) f.img.setTint(tint);
     else f.img.clearTint();
   }
 
+  /** Shell or grenade burst: a flash, a short fireball, sparks and a slow column of smoke. */
   private explosion(x: number, y: number, r: number, color: number, big: boolean) {
-    this.spawnFx('pow', x, y, 0, 0, 0, 0.22, 0.3 * (0.6 + r), 0.7 * (0.6 + r), 1, color);
-    const n = this.lowFx ? 2 : big ? 7 : 4;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + this.frameNo;
-      this.spawnFx('puff', x, y, Math.cos(a) * 60 * (0.5 + r), Math.sin(a) * 25 - 30, 0, 0.5, 0.35, 0.7, 0.8, 0x8a8478);
+    const s = 0.6 + r;
+    const energy = color === 0x5fe8ff;
+    this.spawnFx('glow', x, y + 8, 0, 0, 0, 0.18, 1.2 * s, 2 * s, 0.7, energy ? color : 0xffa040, 0, { add: true, depth: 58, sy: 0.45 });
+    this.spawnFx('glow', x, y - 6, 0, 0, 0, 0.12, 0.6 * s, 1.1 * s, 0.75, energy ? 0xd8ffff : 0xffd8a0, 0, { add: true });
+    if (energy) {
+      this.sparks(x, y - 6, big ? 6 : 3, color);
+      return;
     }
+    const nf = this.lowFx ? 1 : big ? 4 : 2;
+    for (let i = 0; i < nf; i++) {
+      this.spawnFx(`fire${i % 3}`, x + (i - nf / 2) * 6 * s, y - 8, (i - nf / 2) * 20, -40, 0, 0.32 + i * 0.04, 0.45 * s, 0.9 * s, 0.7, 0xff6a20, 0, { add: true, hold: 0.3 });
+    }
+    this.sparks(x, y - 6, big ? 5 : 2, 0xffc070);
+    const ns = this.lowFx ? 1 : big ? 4 : 2;
+    for (let i = 0; i < ns; i++) this.smoke(x + (i - ns / 2) * 8, y - 12, (i - ns / 2) * 10, -26 - i * 6, 1.6 + i * 0.2, 0.35 * s, 1.0 * s, 0.75, 0x6a6460, 0.05 + i * 0.05);
+    if (big && !this.lowFx) this.spawnFx('scorch', x, y + 4, 0, 0, 0, 5, 0.8 * s, 0.8 * s, 0.85, -1, 0, { depth: 57, hold: 0.8 });
   }
 
+  /** Dust kicked up by a stomp or a pounce: sand-coloured smoke hugging the ground. */
   private dust(x: number, y: number, r: number, n: number) {
-    if (this.lowFx) n = Math.min(n, 3);
+    if (this.lowFx) n = Math.min(n, 2);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
-      this.spawnFx('puff', x, y, Math.cos(a) * 90 * r, Math.sin(a) * 30 - 15, 0, 0.45, 0.3, 0.6, 0.8, 0xd9c08a);
+      this.smoke(x + Math.cos(a) * 10, y - 4, Math.cos(a) * 70 * r, Math.sin(a) * 18 - 8, 0.9, 0.25, 0.7, 0.6, 0xb8a888);
     }
   }
 
+  /**
+   * Deaths, no gore and nothing cartoonish. People fall over (a rendered 4-frame fall) and lie for a moment;
+   * vehicles burst into fire and smoke and leave a burnt wreck on a scorch mark; aircraft trail smoke,
+   * spin down and crash.
+   */
   private death(d: { x: number; y: number; typeId: string; side: 0 | 1; big: boolean; lift: number; key: string; art: Art }) {
     const x = PX(d.x);
     const y = PY(d.y) - d.lift;
+    const gy = PY(d.y);
     const def = UNIT_BY_ID[d.typeId];
-    const vehicle = !!def && def.body === 'heavy';
+    const vehicle = !!def && def.body === 'heavy' && !this.textures.exists(`u3d_${d.typeId}_${d.side}`);
+    const dieKey = `u3d_${d.typeId}_${d.side}`;
     const c = this.corpses.find((q) => !q.active);
-    if (c && !this.lowFx) {
-      const fwd = d.side === 0 ? 1 : -1;
-      c.active = true;
-      c.t = 0;
-      const a = d.art;
-      c.s0 = c.s1 = (UNIT_SCALE / RES) * a.k;
-      c.a0 = 1;
-      if (d.lift > 0) {
-        // aircraft: spin down to the road trailing smoke
-        c.dur = 1.1; c.vx = fwd * 40; c.vy = 40; c.g = 500; c.rot = fwd * 3; c.floor = y + d.lift; c.rotMax = 1.3;
-      } else if (vehicle) {
-        // wreck: hops on the blast, stays burnt for a moment, then fades
-        c.dur = 1.8; c.vx = 0; c.vy = -90; c.g = 700; c.rot = -fwd * 0.3; c.floor = y; c.rotMax = 0.12;
-      } else {
-        // soldier: knocked back, falls flat
-        c.dur = 1.2; c.vx = -fwd * 50; c.vy = -110; c.g = 700; c.rot = -fwd * 5; c.floor = y; c.rotMax = 1.45;
+    const a = d.art;
+    const sc = (UNIT_SCALE / RES) * a.k;
+    const s = d.big ? 1.5 : def && def.tier >= 2 ? 1.15 : 0.85;
+    if (d.lift > 0) {
+      // aircraft: smoke trail, spin down, crash and burn
+      if (c) {
+        this.startCorpse(c, d, x, y, sc);
+        const fwd = d.side === 0 ? 1 : -1;
+        c.dur = 0.9; c.vx = fwd * 50; c.vy = 30; c.g = 520; c.rot = fwd * 6; c.floor = gy; c.hold = 0.85;
+        c.img.setTint(0x5a5050);
       }
-      c.img.setTexture(d.key, a.animated ? 'a0' : undefined).setOrigin(a.ox, a.oy).setFlipX(a.flip).setPosition(x, y).setScale((UNIT_SCALE / RES) * a.k).setAlpha(1).setRotation(0).setVisible(true).setDepth(99 + PY(d.y));
-      if (vehicle || d.lift > 0) c.img.setTint(0x3a3430);
-      else c.img.clearTint();
+      this.spawnFx('glow', x, y, 0, 0, 0, 0.12, 0.6 * s, 1 * s, 1, 0xffb060, 0, { add: true });
+      this.sparks(x, y, 4, 0xffc070);
+      const n = this.lowFx ? 2 : 5;
+      for (let i = 0; i < n; i++) this.smoke(x + i * 5 * (d.side === 0 ? 1 : -1), y + i * (d.lift / n), 0, -10, 1.2, 0.2, 0.55, 0.7, 0x3a3634, i * 0.12);
+      // impact on the road
+      this.spawnFx('fire0', x, gy - 8, 0, -30, 0, 0.45, 0.5 * s, 0.9 * s, 1, 0xff8a30, 0, { add: true, delay: 0.55, hold: 0.3 });
+      this.spawnFx('glow', x, gy + 6, 0, 0, 0, 0.25, 1.2 * s, 1.8 * s, 0.6, 0xffa040, 0, { add: true, depth: 58, sy: 0.45, delay: 0.55 });
+      this.smoke(x, gy - 14, 0, -22, 1.8, 0.4 * s, 1.1 * s, 0.75, 0x3a3634, 0.6);
+      return;
     }
-    if (vehicle || d.lift > 0) {
-      // fireball, black smoke column and flying debris
-      const s = d.big ? 1.4 : 1;
-      this.spawnFx('pow', x, y - 30, 0, 0, 0, 0.3, 0.5 * s, 1.4 * s, 1, 0xffb030);
-      this.spawnFx('pow', x, y - 30, 0, 0, 0, 0.18, 0.3 * s, 0.9 * s, 1, 0xfff1a0);
-      const n = this.lowFx ? 2 : 7;
-      for (let i = 0; i < n; i++) {
-        this.spawnFx('puff', x + (i - n / 2) * 6, y - 30 - i * 4, (i - n / 2) * 8, -60 - i * 12, 0, 1.4, 0.3 * s, 0.9 * s, 0.85, 0x2c2a2a);
+    if (vehicle) {
+      // burnt wreck: stays dark on a scorch mark while it burns, then fades
+      if (c) {
+        this.startCorpse(c, d, x, y, sc);
+        c.dur = 4.5; c.vx = 0; c.vy = 0; c.g = 0; c.rot = 0; c.hold = 0.75;
+        c.img.setTint(0x2e2a28);
       }
+      this.spawnFx('scorch', x, gy + 2, 0, 0, 0, 6, 1.1 * s, 1.2 * s, 0.9, -1, 0, { depth: 57, hold: 0.8 });
+      this.spawnFx('glow', x, gy, 0, 0, 0, 0.3, 1.6 * s, 2.6 * s, 0.8, 0xff9a40, 0, { add: true, depth: 58, sy: 0.45 });
+      this.spawnFx('glow', x, y - 20, 0, 0, 0, 0.16, 0.8 * s, 1.6 * s, 1, 0xfff0c0, 0, { add: true });
+      const nf = this.lowFx ? 2 : 5;
+      for (let i = 0; i < nf; i++) {
+        this.spawnFx(`fire${i % 3}`, x + (i - nf / 2) * 8 * s, y - 18, (i - nf / 2) * 25, -60 - i * 10, 0, 0.45, 0.6 * s, 1.2 * s, 0.75, 0xff6a20, 0, { add: true, hold: 0.3 });
+      }
+      // the wreck keeps burning
+      if (!this.lowFx) for (let i = 0; i < 4; i++) this.spawnFx(`fire${i % 3}`, x + (i - 1.5) * 7, y - 12, 0, -20, 0, 0.7, 0.35 * s, 0.5 * s, 0.9, 0xff6a10, 0, { add: true, delay: 0.4 + i * 0.6, hold: 0.4 });
+      const ns = this.lowFx ? 2 : 6;
+      for (let i = 0; i < ns; i++) this.smoke(x + (i % 3 - 1) * 8, y - 24, 6, -34 - (i % 3) * 8, 2.4, 0.4 * s, 1.4 * s, 0.8, 0x2c2a2a, i * 0.35);
       if (!this.lowFx) for (let i = 0; i < 6; i++) {
-        const ang = -Math.PI / 2 + (i - 2.5) * 0.45;
-        this.spawnFx('shell', x, y - 30, Math.cos(ang) * 260, Math.sin(ang) * 300, 900, 0.8, 1.2, 1, 1, 0x3a3430, i * 4);
+        const ang = -Math.PI / 2 + (i - 2.5) * 0.5;
+        this.spawnFx('debris', x, y - 20, Math.cos(ang) * 200, Math.sin(ang) * 260, 900, 0.7, 1.1, 0.9, 1, -1, 8, { align: false, depth: 300 });
       }
+      this.sparks(x, y - 20, 6, 0xffc070);
       this.addShake(d.big ? 7 : 4);
       return;
     }
-    this.spawnFx('pow', x, y - 24, 0, 0, 0, 0.16, 0.2, 0.5, 0.9, 0xffffff);
-    const n = this.lowFx ? 2 : 4;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2;
-      this.spawnFx('puff', x, y - 10, Math.cos(a) * 60, Math.sin(a) * 20 - 20, 0, 0.5, 0.25, 0.5, 0.8, 0xd9c08a);
+    // people, dogs and walking robots fall over and lie still for a moment
+    if (c && (!this.lowFx || this.textures.exists(dieKey))) {
+      this.startCorpse(c, d, x, y, sc);
+      c.dur = 3; c.vx = 0; c.vy = 0; c.g = 0; c.rot = 0; c.hold = 0.75;
+      if (this.textures.exists(dieKey)) {
+        c.img.setTexture(dieKey, 0);
+        c.frames = ['0', '1', '2', '3'];
+        c.fps = 11;
+      }
     }
+    if (!this.lowFx) this.smoke(x, gy - 4, 0, -6, 0.8, 0.15, 0.4, 0.45, 0xb8a888, 0.25);
+  }
+
+  private startCorpse(c: Fx, d: { key: string; y: number; art: Art }, x: number, y: number, sc: number) {
+    const a = d.art;
+    c.active = true;
+    c.t = 0;
+    c.s0 = c.s1 = sc;
+    c.a0 = 1;
+    c.frames = undefined;
+    c.floor = undefined;
+    c.rotMax = undefined;
+    c.align = false;
+    c.sy = undefined;
+    c.drag = undefined;
+    c.img.setTexture(d.key, a.animated ? 'a0' : undefined).setOrigin(a.ox, a.oy).setFlipX(a.flip).setPosition(x, y).setScale(sc).setAlpha(1).setRotation(0)
+      .setVisible(true).setDepth(99 + PY(d.y)).setBlendMode(Phaser.BlendModes.NORMAL).clearTint();
   }
 
   // ───────────────────────────── per frame ─────────────────────────────
@@ -761,11 +894,13 @@ export class BattleScene extends Phaser.Scene {
         if (b.img.frame.name !== fr) b.img.setFrame(fr, false, false);
       }
       if (u.state === 'stun') tilt = Math.sin(time / 60) * 0.2;
-      const scale = (UNIT_SCALE / RES) * art.k * (u.isHero ? HERO.drawScale : 1);
+      // higher unit levels stand a little bigger with a wider team ring
+      const rk = u.isHero || u.summoned ? 1 : sim.rankOf(u.side, u.def.id);
+      const scale = (UNIT_SCALE / RES) * art.k * (u.isHero ? HERO.drawScale : 1) * (1 + 0.07 * (rk - 1));
       b.scale = scale;
       b.img.setPosition(ux + fwd * lunge, uz - b.lift + bob).setRotation(tilt).setScale(scale);
       b.img.setDepth((u.flying ? 400 : 100) + uz);
-      b.shadow.setPosition(ux, uz + 2).setScale(UNIT_SCALE * (u.def.tier === 3 ? 1.4 : u.def.tier === 2 ? 0.9 : 0.62) * (u.flying ? 0.7 : 1) * (u.isHero ? 1.2 : 1));
+      b.shadow.setPosition(ux, uz + 2).setScale(UNIT_SCALE * (u.def.tier === 3 ? 1.4 : u.def.tier === 2 ? 0.9 : 0.62) * (u.flying ? 0.7 : 1) * (u.isHero ? 1.2 : 1) * (1 + 0.2 * (rk - 1)));
       // cloak visuals
       let alpha = 1;
       if (u.cloaked) {
@@ -819,11 +954,20 @@ export class BattleScene extends Phaser.Scene {
       if (sim.attackInterval(u) >= 0.12) continue;
       const [x0, y0] = this.chest(u.x, u.y, u.id, u.flying);
       const [x1, y1] = u.target ? this.chest(u.target.x, u.target.y, u.target.id, u.target.flying) : this.baseHitPoint(u.side === 0 ? 1 : 0, u.id);
-      const col = u.def.attack.type === 'arcane' ? 0x5fe8ff : u.def.attack.type === 'blast' ? 0xff9a3c : 0xffe08a;
-      bg.lineStyle(5, 0x1d1530, 0.6);
-      bg.lineBetween(x0, y0, x1, y1);
-      bg.lineStyle(3, col, 1);
-      bg.lineBetween(x0, y0, x1, y1);
+      // rapid fire: short flickering tracer bursts rather than a solid line
+      if ((this.frameNo + u.id) % 3 === 0) continue;
+      const col = u.def.attack.type === 'arcane' ? (u.side === 0 ? 0x7ef6ff : 0xff7ad0) : u.def.attack.type === 'blast' ? 0xffa040 : 0xffd890;
+      const k0 = ((this.frameNo * 0.37 + u.id * 0.61) % 1) * 0.6;
+      const sx = x0 + (x1 - x0) * k0;
+      const sy = y0 + (y1 - y0) * k0;
+      const ex = x0 + (x1 - x0) * Math.min(1, k0 + 0.4);
+      const ey = y0 + (y1 - y0) * Math.min(1, k0 + 0.4);
+      bg.lineStyle(3, col, 0.25);
+      bg.lineBetween(sx, sy, ex, ey);
+      bg.lineStyle(1.2, 0xffffff, 0.85);
+      bg.lineBetween(sx, sy, ex, ey);
+      bg.fillStyle(col, 0.5);
+      bg.fillCircle(x0, y0, 3 + (this.frameNo & 1) * 2);
     }
     // ground zones (spore clouds, fire) as ellipses on the road (detector rings: Battle Lab overlay only)
     const zg = this.zoneG;
@@ -844,23 +988,36 @@ export class BattleScene extends Phaser.Scene {
       const k = Math.min(1, p.t / p.dur);
       const x = p.x0 + (p.x1 - p.x0) * k;
       const y = p.y0 + (p.y1 - p.y0) * k - p.arc * 4 * k * (1 - k);
+      if (p.arc) p.img.setRotation(Math.atan2(y - p.img.y, x - p.img.x));
       p.img.setPosition(x, y);
-      if (p.spin) p.img.rotation += dt * 12;
+      if (p.trail && !this.lowFx && (this.frameNo & 1) === 0) this.smoke(x, y, 0, -6, 0.6, 0.08, 0.22, 0.45, 0x9a948c);
       if (k >= 1) {
         p.active = false;
         p.img.setVisible(false);
-        if (p.boom && !this.lowFx) this.spawnFx('pow', p.x1, p.y1, 0, 0, 0, 0.15, 0.2, 0.45, 1, 0xffb347);
+        if (p.boom && !this.lowFx) this.spawnFx('glow', p.x1, p.y1, 0, 0, 0, 0.1, 0.3, 0.6, 1, 0xffc070, 0, { add: true });
+        else if (p.impact === 'spark') this.sparks(p.x1, p.y1, 2, 0xffd890);
+        else if (p.impact === 'zap' && !this.lowFx) this.spawnFx('glow', p.x1, p.y1, 0, 0, 0, 0.1, 0.25, 0.5, 1, p.tint, 0, { add: true });
+        else if (p.impact === 'dust' && !this.lowFx && (this.frameNo & 3) === 0) this.smoke(p.x1, p.y1 + 6, 0, -10, 0.4, 0.06, 0.18, 0.4, 0xb8a888);
       }
     }
     for (const f of [...this.fxs, ...this.corpses]) {
       if (!f.active) continue;
-      f.t += dt;
+      if (f.t < 0) {
+        f.t += dt;
+        if (f.t >= 0) f.img.setVisible(true);
+        else continue;
+      } else f.t += dt;
       const k = f.t / f.dur;
       if (k >= 1) {
         f.active = false;
         f.img.setVisible(false);
         continue;
       }
+      if (f.frames) {
+        const fi = Math.min(f.frames.length - 1, Math.floor(f.t * (f.fps ?? 10)));
+        if (String(f.img.frame.name) !== f.frames[fi]) f.img.setFrame(Number.isNaN(+f.frames[fi]) ? f.frames[fi] : +f.frames[fi], false, false);
+      }
+      if (f.drag) f.vx *= 1 - Math.min(1, f.drag * dt);
       f.vy += f.g * dt;
       f.img.x += f.vx * dt;
       f.img.y += f.vy * dt;
@@ -869,10 +1026,13 @@ export class BattleScene extends Phaser.Scene {
         f.vy = 0;
         f.vx *= 0.8;
       }
-      f.img.rotation += f.rot * dt;
+      if (f.align) f.img.rotation = Math.atan2(f.vy, f.vx);
+      else f.img.rotation += f.rot * dt;
       if (f.rotMax !== undefined && Math.abs(f.img.rotation) > f.rotMax) f.img.rotation = Math.sign(f.img.rotation) * f.rotMax;
-      f.img.setScale(f.s0 + (f.s1 - f.s0) * k);
-      f.img.setAlpha(f.a0 * (k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4));
+      const sc = f.s0 + (f.s1 - f.s0) * k;
+      f.img.setScale(sc, sc * (f.sy ?? 1));
+      const hold = f.hold ?? 0.6;
+      f.img.setAlpha(f.a0 * (k < hold ? 1 : 1 - (k - hold) / (1 - hold)));
     }
 
     this.updateCamera(sim, dt);

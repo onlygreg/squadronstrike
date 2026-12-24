@@ -241,6 +241,25 @@ export class Bot {
       if (spot && sim.placeCard(this.side, t3Goal.id, spot.col, spot.row).ok) keep = nt ? keep : 0;
       if (keep > s.gold) keep = s.gold;
     }
+    let gridFull = this.findSpot(PHASE1_UNITS.find((d) => d.race === this.race && d.tier === 1)!) === null;
+    // [Phase 3c] unit levels: worth it once a type has a few copies (before buying more cards), or when the grid is full
+    if (this.simple && wave >= 3) {
+      for (let i = 0; i < 6; i++) {
+        let bestId = '';
+        let bestV = 0;
+        for (const [id, n] of this.ownedCounts()) {
+          const p = sim.rankPrice(this.side, id);
+          if (p === null || p > s.gold - keep) continue;
+          const v = (0.5 * n * UNIT_BY_ID[id].cost) / p;
+          if (v > bestV) {
+            bestV = v;
+            bestId = id;
+          }
+        }
+        if (!bestId || (bestV < 0.75 && !gridFull)) break;
+        if (!sim.buyRank(this.side, bestId).ok) break;
+      }
+    }
     let budget = (s.gold - keep) * spendFrac;
     let guard = 0;
     while (guard++ < 40) {
@@ -258,7 +277,10 @@ export class Bot {
       }
       if (!best) break;
       const spot = this.findSpot(best);
-      if (!spot) break;
+      if (!spot) {
+        gridFull = true;
+        break;
+      }
       const r = sim.placeCard(this.side, best.id, spot.col, spot.row);
       if (!r.ok) break;
       budget -= best.cost;

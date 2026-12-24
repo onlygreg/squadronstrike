@@ -1,7 +1,7 @@
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { BASTION, DAMAGE_TABLE } from '../src/data/balance';
 import { T_BASTION } from '../src/sim/unit';
-import { COMBAT, UNIT_CAP, unitDamageAt } from '../src/data/balance';
+import { DURABILITY, UNIT_CAP, unitDamageShare } from '../src/data/balance';
 import { SAVED } from './helpers';
 import { newSim, run } from './helpers';
 
@@ -157,19 +157,36 @@ describe('spawn cells', () => {
   });
 });
 
-describe('mass battles (Phase 2b)', () => {
-  it('units deal reduced damage to each other early, rising to full in the late game', () => {
-    COMBAT.unitDamage = SAVED.unitDamage;
-    onTestFinished(() => { COMBAT.unitDamage = 1; });
-    expect(unitDamageAt(1)).toBeCloseTo(SAVED.unitDamage);
-    expect(unitDamageAt(COMBAT.rampFrom)).toBeCloseTo(SAVED.unitDamage);
-    expect(unitDamageAt(COMBAT.rampFrom + 2)).toBeCloseTo(SAVED.unitDamage + 2 * COMBAT.rampStep);
-    expect(unitDamageAt(200)).toBe(1);
+describe('durability (Phase 3c)', () => {
+  it('basic units take full damage, strong and levelled units take a small share, rising late', () => {
+    DURABILITY.off = false;
+    onTestFinished(() => { DURABILITY.off = true; });
+    expect(unitDamageShare(1, 1, 1)).toBe(1);
+    expect(unitDamageShare(2, 1, 1)).toBeCloseTo(DURABILITY.tier[2]);
+    expect(unitDamageShare(3, 1, 1)).toBeCloseTo(DURABILITY.tier[3]);
+    expect(unitDamageShare(1, 3, 1)).toBeCloseTo(DURABILITY.perLevel ** 2);
+    expect(unitDamageShare(3, 1, DURABILITY.rampFrom + 2)).toBeCloseTo(DURABILITY.tier[3] + 2 * DURABILITY.rampStep);
+    expect(unitDamageShare(3, 3, 200)).toBe(1);
     const sim = newSim();
     const a = sim.spawnAt(0, 'ticker', 4, 20);
-    const t = sim.spawnAt(1, 'testDummy', 4, 23);
+    const t = sim.spawnAt(1, 'anvil', 4, 23);
     const full = sim.hitDamage(a.def.attack!.damage * a.dmgMult, 'pierce', t);
     sim.damage(a, t, a.def.attack!.damage * a.dmgMult, 'pierce', false);
-    expect(t.maxHp - t.hp).toBeCloseTo(full * unitDamageAt(sim.wave));
+    expect(t.maxHp - t.hp).toBeCloseTo(full * DURABILITY.tier[3]);
+  });
+
+  it('a unit level raises damage and health for every unit of that type', () => {
+    const sim = newSim();
+    sim.sides[0].gold = 1e6;
+    sim.placeCard(0, 'ticker', 0, 1);
+    const u = sim.spawnAt(0, 'ticker', 4, 20);
+    const hp0 = u.maxHp, d0 = u.dmgMult;
+    expect(sim.buyRank(0, 'ticker').ok).toBe(true);
+    expect(sim.rankOf(0, 'ticker')).toBe(2);
+    expect(u.maxHp / hp0).toBeCloseTo(1.3 / 1.0, 1);
+    expect(u.dmgMult / d0).toBeCloseTo(1.3, 1);
+    expect(sim.buyRank(0, 'ticker').ok).toBe(true);
+    expect(sim.rankPrice(0, 'ticker')).toBeNull();
+    expect(sim.buyRank(0, 'ticker').ok).toBe(false);
   });
 });

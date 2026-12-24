@@ -1,7 +1,7 @@
 import {
-  AURA_EVERY, BASTION, DEFENCE, BASTION_DEPTH, CC_IMMUNITY, DAMAGE_TABLE, BASE_ARMOUR, DT, ECON, FIELD_H, FIELD_W,
+  AURA_EVERY, RANK, BASTION, DEFENCE, BASTION_DEPTH, CC_IMMUNITY, DAMAGE_TABLE, BASE_ARMOUR, DT, ECON, FIELD_H, FIELD_W,
   GRID_ROWS, HERO, LEASH_GAP, MOVE_SPEED, PREP_TIME, RACE_NUMBERS, RADIUS, RESONANCE_THRESHOLDS, SEARCH,
-  SPARK_COOLDOWN, SPROUT, STALEMATE_TIME, T3_ARMOUR_BONUS, TICK_HZ, TRIAD, UNIT_CAP, unitDamageAt, UPGRADE, WAVE_INTERVAL,
+  SPARK_COOLDOWN, SPROUT, STALEMATE_TIME, T3_ARMOUR_BONUS, TICK_HZ, TRIAD, UNIT_CAP, unitDamageShare, UPGRADE, WAVE_INTERVAL,
   RULES, FIXED_RES, AUTO_TECH,
 } from '../data/balance';
 import { RACES, RACE_IDS } from '../data/races';
@@ -48,6 +48,8 @@ export interface SideState {
   tech: 1 | 2 | 3;
   cards: Card[];
   upgrades: Record<string, Levels>;
+  /** [Phase 3c] unit level per type, 1 to RANK.max (missing = 1). */
+  ranks: Record<string, number>;
   bastionHp: number;
   turretCd: number;
   resonance: Record<RaceId, number>;
@@ -149,7 +151,7 @@ export class Sim {
 
   private makeSide(side: 0 | 1, incomeMult: number): SideState {
     return {
-      side, gold: ECON.startGold, investCount: 0, tech: this.lab ? 3 : 1, cards: [], upgrades: {},
+      side, gold: ECON.startGold, investCount: 0, tech: this.lab ? 3 : 1, cards: [], upgrades: {}, ranks: {},
       bastionHp: BASTION.hp, turretCd: 0, resonance: RULES.resonance ? { cog: 0, bloom: 0, gloam: 0 } : { ...FIXED_RES }, triad: false,
       lastSpawn: [], skipped: [], incomeMult,
       stats: { damage: {}, goldEarned: 0, kills: 0, spawned: {}, bodies: {}, deaths: {}, invested: {} },
@@ -231,6 +233,31 @@ export class Sim {
     }
     s.cards.splice(i, 1);
     return { ok: true, card };
+  }
+
+  rankOf(side: 0 | 1, typeId: string): number {
+    return this.sides[side].ranks[typeId] ?? 1;
+  }
+
+  /** Price of the next unit level for a type, or null at the top level. */
+  rankPrice(side: 0 | 1, typeId: string): number | null {
+    const next = this.rankOf(side, typeId) + 1;
+    if (next > RANK.max) return null;
+    return Math.round(UNIT_BY_ID[typeId].cost * RANK.priceMult[next]);
+  }
+
+  /** Raise a unit type one level: +30% damage and hit points for every unit of that type on this side. */
+  buyRank(side: 0 | 1, typeId: string): CmdResult {
+    const p = this.rankPrice(side, typeId);
+    if (p === null) return { ok: false, reason: 'already at top level' };
+    if (!this.pay(side, p)) return { ok: false, reason: 'not enough gold' };
+    this.invest_(side, typeId, p);
+    this.sides[side].ranks[typeId] = this.rankOf(side, typeId) + 1;
+    const lv = this.levelsOf(side, typeId);
+    lv.atk += RANK.pctLevels;
+    lv.hp += RANK.pctLevels;
+    for (const u of this.units) if (u.alive && u.side === side && u.def.id === typeId && !u.isHero) this.refreshStats(u);
+    return { ok: true };
   }
 
   upgradePrice(side: 0 | 1, typeId: string, track: Track): number {
@@ -937,7 +964,7 @@ export class Sim {
       }
     }
     if (best) {
-      best.hp = Math.min(best.maxHp, best.hp + ab.hps * DT * u.healMult * unitDamageAt(this.wave));
+      best.hp = Math.min(best.maxHp, best.hp + ab.hps * DT * u.healMult * this.shareOf(best));
       if (u.def.race === 'gloam' && !u.permCloak) this.breakCloak(u);
       if (this.tick % 10 === 0) {
         const e = this.pushEvent('heal', u.side, best.x, best.y);
@@ -1132,7 +1159,7 @@ export class Sim {
         if (o.side !== u.side) {
           if (this.canHit(u, o)) this.damage(u, o, a.damage * mult, a.type, false);
         } else if (ph && o !== u) {
-          o.hp = Math.min(o.maxHp, o.hp + ph.heal * u.healMult * unitDamageAt(this.wave));
+          o.hp = Math.min(o.maxHp, o.hp + ph.heal * u.healMult * this.shareOf(o));
         }
       }
       const b = this.pushEvent('boom', u.side, u.x, u.y);
@@ -1227,6 +1254,13 @@ export class Sim {
     return m;
   }
 
+  /** [Phase 3c] Share of unit damage (and healing) this unit takes: strong and levelled units are durable. */
+  shareOf(t: Unit): number {
+    const tier = t.isHero ? 3 : t.summoned ? 1 : t.def.tier;
+    const rank = t.isHero || t.summoned ? 1 : this.rankOf(t.side, t.def.id);
+    return unitDamageShare(tier, rank, this.wave);
+  }
+
   /** Per-hit damage formula. Exposed for tests/UI. */
   hitDamage(raw: number, dtype: DamageType, t: Unit): number {
     return Math.max(0, raw * DAMAGE_TABLE[dtype][t.def.body] * this.takenMult(t) - t.armour);
@@ -1238,7 +1272,7 @@ export class Sim {
     let dmg: number;
     if (dot) dmg = raw * this.takenMult(t);
     else dmg = this.hitDamage(raw, dtype, t);
-    if (src || dot) dmg *= unitDamageAt(this.wave);
+    if (src || dot) dmg *= this.shareOf(t);
     if (t.combatStartTick < 0) t.combatStartTick = this.tick;
     if (dmg <= 0) {
       if (!dot && this.tick - t.lastSparkTick >= SPARK_COOLDOWN * TICK_HZ) {
@@ -1436,7 +1470,7 @@ export class Sim {
         let rate = 0;
         if (quiet) rate = bl.regrowPct;
         else if (res >= 3) rate = bl.regrowPct * bl.overgrowthMult;
-        if (rate > 0) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * rate * DT * unitDamageAt(this.wave));
+        if (rate > 0) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * rate * DT * this.shareOf(u));
       }
       // Gloam Re-veil
       if (u.def.race === 'gloam' && this.sides[u.side].resonance.gloam >= 2) {

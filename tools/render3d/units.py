@@ -816,6 +816,48 @@ def build_unit(uid, quick=False):
 
 FLYERS = ('searchlight', 'ashmoth', 'duskwing', 'canopyWhale')
 
+# [Phase 3c] units that fall when they die (people, dogs, the walking robots); vehicles become wrecks instead
+FALLERS = ('ticker', 'rivetjack', 'sootSapper', 'mossling', 'thornspitter', 'sapTender', 'truffleHound',
+           'sporelobber', 'hushblade', 'lantern')
+DIE_ANGLES = (22, 52, 78, 88)
+
+
+def build_die(uid, quick=False):
+    """Death strip: the aim pose toppling over its feet, rendered in 3D so the fall is lit and foreshortened
+    properly. The body always falls away from the camera (up the screen), where the cell has room."""
+    from PIL import Image
+    spec = UNITS[uid]
+    wpx = int(round(spec['w'] * PX_PER_M))
+    hpx = int(round(spec['w'] * spec['h'] * PX_PER_M))
+    for side in (0, 1):
+        cells = []
+        for i, ang in enumerate(DIE_ANGLES):
+            clear_mats()
+            sc = reset(side)
+            sc.cycles.samples = 32 if quick else 96
+            camera(spec['w'], hpx, wpx, spec['oy'])
+            P = army(palette(side), spec['race'])
+            root = spec['build'](P, 'a0', side == 1)
+            if side == 1:
+                root.rotation_euler = (0, 0, math.pi)
+            pivot = empty('pivot')
+            root.parent = pivot
+            # tip over the feet, away from the camera; lift a little so the body rests on the ground
+            pivot.rotation_euler = (math.radians(-ang), 0, 0)
+            pivot.location = (0, 0.08 * i, 0.1 * math.sin(math.radians(ang)) ** 4)
+            p = f'{TMP}/{uid}_{side}_d{i}.png'
+            render(p)
+            im = Image.open(p).convert('RGBA')
+            r, g, b, al = im.split()
+            al = al.point(lambda v: 0 if v < 40 else v)
+            blank = Image.new('RGBA', im.size, (0, 0, 0, 0))
+            cells.append(Image.composite(Image.merge('RGBA', (r, g, b, al)), blank, al.point(lambda v: 255 if v else 0)))
+            print(uid, side, 'd', i, flush=True)
+        strip = Image.new('RGBA', (wpx * len(cells), hpx))
+        for i, c in enumerate(cells):
+            strip.paste(c, (i * wpx, 0))
+        strip.save(f'{OUT}/{uid}_{side}_die.png')
+
 
 def build_icon(uid, quick=False):
     """Shop button picture: the unit in its aim pose, seen three-quarters from the front, with a soft shadow."""
@@ -845,6 +887,12 @@ if __name__ == '__main__':
     ids = args or list(UNITS)
     mp = os.path.join(os.path.dirname(__file__), '..', '..', 'src', 'render', 'units3d.json')
     allmeta = json.load(open(mp)) if os.path.exists(mp) else {}
+    if '--die' in sys.argv:
+        for uid in (args or FALLERS):
+            build_die(uid, quick)
+            allmeta[uid]['die'] = len(DIE_ANGLES)
+            json.dump(allmeta, open(mp, 'w'), indent=1)
+        sys.exit(0)
     for uid in ids:
         if '--icons' not in sys.argv:
             allmeta[uid] = build_unit(uid, quick)

@@ -86,9 +86,9 @@ describe('Gloam Ambush', () => {
     const t = sim.spawnAt(1, 'testDummy', 4, 23);
     run(sim, 0.05);
     expect(l.cloaked).toBe(false);
-    expect(t.maxHp - t.hp).toBeCloseTo(9 * 0.75 * (1 + AMB));
+    expect(t.maxHp - t.hp).toBeCloseTo(UNIT_BY_ID.lantern.attack!.damage * 0.75 * (1 + AMB));
     run(sim, 1.0);
-    expect(t.maxHp - t.hp).toBeCloseTo(9 * 0.75 * (2 + AMB)); // second hit normal
+    expect(t.maxHp - t.hp).toBeCloseTo(UNIT_BY_ID.lantern.attack!.damage * 0.75 * (2 + AMB)); // second hit normal
   });
   it('Hushblade gets Ambush Strike without ever losing cloak', () => {
     const sim = newSim();
@@ -156,7 +156,7 @@ describe('simplified rules', () => {
     expect(l.cloaked).toBe(true);
     const t = sim.spawnAt(1, 'testDummy', 4, 23);
     run(sim, 0.05);
-    expect(t.maxHp - t.hp).toBeCloseTo(9 * 0.75 * (1 + AMB));
+    expect(t.maxHp - t.hp).toBeCloseTo(UNIT_BY_ID.lantern.attack!.damage * 0.75 * (1 + AMB));
     sim.placeCard(0, 'rivetjack', 0, 1);
     for (const [i, id] of ['ticker', 'searchlight', 'mossling', 'thornspitter', 'lantern', 'ashmoth'].entries()) sim.placeCard(0, id, i + 1, 3);
     sim.applyResonance();

@@ -1,11 +1,12 @@
 import { registerUnit } from '../src/data/units';
 import type { UnitDef } from '../src/data/types';
 import { Sim } from '../src/sim/world';
-import { COMBAT } from '../src/data/balance';
+import { COMBAT, DURABILITY } from '../src/data/balance';
 
 /** Rule tests use full unit damage; the mass-battle damage share is tested on its own (combat.test.ts). */
 export const SAVED = { unitDamage: COMBAT.unitDamage };
 COMBAT.unitDamage = 1;
+DURABILITY.off = true; // unit tests check raw damage numbers
 
 /** Test-only fixture: an air-only ground unit (no Phase 1 unit is air-only). */
 export const AIR_ONLY: UnitDef = {

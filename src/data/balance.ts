@@ -22,7 +22,19 @@ export const UNIT_CAP = 400;
  * Bastion's own hits are unchanged), so units survive their fights and both armies pile up wave after wave.
  */
 export const COMBAT = { unitDamage: 0.18, rampFrom: 14, rampStep: 0.1 };
-/** Unit-vs-unit damage share at a wave: low while armies build up, then rising each wave (the late-game clash). */
+/**
+ * [Phase 3c] Greg: "the army should only start stacking when there are strong units". The share now
+ * depends on the unit being hit, not on the wave number: basic (Tier I) units take full damage and die
+ * at a normal pace, so the early field stays small; Tier II and Tier III units and higher unit levels
+ * shrug off most of it and pile up. A late ramp still ends long matches.
+ */
+export const DURABILITY = { tier: { 1: 1, 2: 0.3, 3: 0.12 } as Record<number, number>, perLevel: 0.7, rampFrom: 19, rampStep: 0.08, off: false };
+export function unitDamageShare(tier: number, rank: number, wave: number): number {
+  if (DURABILITY.off) return 1;
+  const base = DURABILITY.tier[tier] * Math.pow(DURABILITY.perLevel, rank - 1);
+  return Math.min(1, base + Math.max(0, wave - DURABILITY.rampFrom) * DURABILITY.rampStep);
+}
+/** Old wave-based share (Phase 2b, kept for reference and tests). */
 export function unitDamageAt(wave: number): number {
   return Math.min(1, COMBAT.unitDamage + Math.max(0, wave - COMBAT.rampFrom) * COMBAT.rampStep);
 }
@@ -88,6 +100,13 @@ export const DEFENCE = {
   deepBounty: 1,
 };
 
+/**
+ * [Phase 3c] Unit levels, the simple upgrade: tap a placed unit, pay, and every unit of that type on
+ * your side (on the grid, in the field and spawned later) gets stronger. Level 1 is free; each further
+ * level adds +30% damage and +30% hit points. Price = unit cost × priceMult[next level].
+ */
+export const RANK = { max: 3, pctLevels: 3, priceMult: { 2: 2, 3: 4 } as Record<number, number> };
+
 export const UPGRADE = {
   pct: 0.1,
   atk: { base: 0.2, growth: 1.25 },
@@ -137,4 +156,6 @@ export const DMG_NAME = { pierce: 'Ballistic', blast: 'Explosive', arcane: 'Ener
  * [Phase 3c] Hit points per army in the one-army game. Measured with tools/race.sh (simplified rules,
  * 160 matches per army): Iron Division won 86%, Rapid Response 23%, Spectre 41% before this.
  */
-export const ARMY_HP_MULT: Record<string, number> = { cog: 0.8, bloom: 1.23, gloam: 0.97 };
+export const ARMY_HP_MULT: Record<string, number> = { cog: 0.92, bloom: 1.2, gloam: 1 };
+/** [Phase 3c] Damage per army, tuned together with ARMY_HP_MULT. */
+export const ARMY_DMG_MULT: Record<string, number> = { cog: 0.95, bloom: 1.1, gloam: 1 };

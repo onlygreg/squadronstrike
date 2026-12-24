@@ -296,3 +296,10 @@ rebuilds when a card's affordability changes. Checked with a headless phone test
 ## Phase 3c: all units in 3D and a matching interface (2026-12-24)
 - Greg approved the 3D direction ("Yes but it's too dark"), so all 18 units are now Blender renders (tools/render3d/units.py), each with an icon rendered from a 3/4 front view for the build panel and menu.
 - Greg: "the buttons and everything need the same aesthetic". The interface got one theme layer at the end of src/ui/style.css instead of a rewrite: dark glass panels, cut corners (clip-path), thin neon edges (cyan you, pink enemy, violet neutral), uppercase tracked labels, monospaced numbers, segmented glowing health bars, amber money. Emoji were replaced with inline SVG line icons. The menu shows the rendered battlefield behind a dark wash. Buttons stay at least 38 to 40 px tall for thumbs.
+
+## Phase 3c: late-match check, upgrades, stacking rule, realistic effects (2026-12-24)
+- Late-match check found a renderer crash on the first 3D unit death (corpse looked up the wrong art key); fixed. Matches now load only the two armies' 3D strips (start-up download 7 MB to 1 MB, about half the GPU memory).
+- The balance tool (race-sim) was still playing the old full rules; it now plays the one-army rules the game uses. Under them Iron won 86%.
+- Upgrades: Greg missed them. Chose one button per unit type (all copies) rather than per placed unit: one number to understand, and new copies inherit it. Three levels, +30% damage and health each.
+- Stacking: instead of a hidden wave-based damage rule, durability now comes from the unit being hit (tier and level), so a player can see why armies grow: the field holds about 70 units at wave 6 (was about 130) and still passes 400 late. Median match about 8 minutes.
+- Effects: replaced the comic bursts, outlined balls and puff circles with soft additive glows, tracers, muzzle flashes that light the ground, armour sparks, noise-based smoke and fire, scorch marks, burning wrecks and crashing aircraft. Foot units fall with a 4-frame 3D-rendered fall (tools/render3d/units.py --die). Effects thin out automatically when fps drops or above 320 units.

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { autoSpot, type Difficulty } from '../ai/bot';
-import { BASTION, BODY_NAME, DMG_NAME, DAMAGE_TABLE, BASE_ARMOUR, T3_ARMOUR_BONUS, RACE_NUMBERS, UPGRADE, HERO, AUTO_TECH } from '../data/balance';
+import { BASTION, BODY_NAME, DMG_NAME, DAMAGE_TABLE, BASE_ARMOUR, T3_ARMOUR_BONUS, RACE_NUMBERS, UPGRADE, HERO, AUTO_TECH, RANK } from '../data/balance';
 import { RACES, RACE_IDS } from '../data/races';
 import { PHASE1_UNITS, TAG_LABEL, UNIT_BY_ID, unitTags } from '../data/units';
 import type { Body, RaceId } from '../data/types';
@@ -259,13 +259,14 @@ export class App {
     const units = PHASE1_UNITS.filter((d) => d.race === ctrl.armies[0]).sort((a, b) => a.tier - b.tier || a.cost - b.cost);
     const counts = new Map<string, number>();
     for (const c of s.cards) counts.set(c.typeId, (counts.get(c.typeId) ?? 0) + 1);
-    const sig = JSON.stringify([s.tech, this.selected, Math.floor(s.gold), units.map((d) => counts.get(d.id) ?? 0)]);
+    const sig = JSON.stringify([s.tech, this.selected, Math.floor(s.gold), units.map((d) => [counts.get(d.id) ?? 0, sim.rankOf(0, d.id)])]);
     if (sig === this.bottomSig) return;
     this.bottomSig = sig;
     const sel = this.selected ? UNIT_BY_ID[this.selected] : null;
     const info = h('div', { class: 'bp-info' },
       h('div', { class: 'bp-gold' }, gold(s.gold)),
       sel ? h('div', { class: 'bp-sel' }, h('b', {}, sel.name), h('small', {}, `${sel.cost}g · tap a tile`)) : h('div', { class: 'bp-sel dim' }, 'Pick a unit, then tap a tile'),
+      sel && counts.get(sel.id) ? this.levelButton(sel.id) : null,
       h('div', { class: 'bp-view' },
         h('button', { class: this.scene.view === 'base' ? 'on' : '', onclick: () => { this.scene.showBase(); this.bottomSig = ''; this.renderBottom(); } }, 'Base'),
         h('button', { class: this.scene.view === 'battle' ? 'on' : '', onclick: () => { this.scene.showBattle(); this.bottomSig = ''; this.renderBottom(); } }, 'Battle')));
@@ -276,11 +277,25 @@ export class App {
         onclick: () => this.pickUnit(d.id) },
         h('img', { src: iconUrl(d.id, 0) }),
         n ? h('b', { class: 'count' }, `×${n}`) : null,
+        sim.rankOf(0, d.id) > 1 ? h('b', { class: 'lvl' }, `L${sim.rankOf(0, d.id)}`) : null,
         h('small', {}, locked ? `W${d.tier === 2 ? AUTO_TECH.t2 : AUTO_TECH.t3}` : `${d.cost}g`));
       longPress(btn, () => this.openInfo(d.id, null, 0));
       return btn;
     }));
     patch(this.bottom, info, grid);
+  }
+
+  /** Level-up button for the picked unit type (the same upgrade as in its info card). */
+  private levelButton(typeId: string) {
+    const sim = this.ctrl!.sim;
+    const price = sim.rankPrice(0, typeId);
+    const rank = sim.rankOf(0, typeId);
+    if (price === null) return h('div', { class: 'bp-lvl max' }, `Level ${rank} (top)`);
+    return h('button', { class: 'bp-lvl', disabled: sim.sides[0].gold < price, onclick: () => {
+      const r = this.cmd(() => sim.buyRank(0, typeId));
+      if (r.ok) { sfx.buy(); toast(`${UNIT_BY_ID[typeId].name} level ${rank + 1}: +30% damage and health`); this.bottomSig = ''; this.renderBottom(); }
+      else { sfx.error(); toast(r.reason ?? ''); }
+    } }, `Level ${rank + 1}`, h('small', {}, `${fmt(price)}g`));
   }
 
   pickUnit(typeId: string) {
@@ -417,6 +432,22 @@ export class App {
       h('div', { class: 'tags' }, ...unitTags(d).map((t) => h('span', { class: 'chip' }, TAG_LABEL[t] ?? t)), d.detector ? h('span', { class: 'chip' }, `spots ${d.detector}`) : null),
       h('div', { class: 'ability' }, d.abilityText || 'No special ability.', h('div', { class: 'sub', style: { marginTop: '4px' } }, `Trait: ${race.trait}`)),
     );
+    if (!lab && side === 0 && s.cards.some((c) => c.typeId === typeId)) {
+      // [Phase 3c] unit levels: one button, applies to every unit of this type
+      const rank = sim.rankOf(0, typeId);
+      const price = sim.rankPrice(0, typeId);
+      const pips = h('span', { class: 'pips' }, ...Array.from({ length: RANK.max }, (_, i) => h('i', { class: i < rank ? 'on' : '' })));
+      const box = h('div', { class: 'rankbox' }, h('div', { class: 'rk' }, h('b', {}, `Level ${rank}`), pips));
+      if (price === null) box.append(h('div', { class: 'sub' }, `Top level. All your ${d.name} units deal +${(rank - 1) * 30}% damage and have +${(rank - 1) * 30}% health.`));
+      else {
+        box.append(h('div', { class: 'sub' }, `Level ${rank + 1}: every ${d.name} you have, now and later, gets +30% damage and +30% health.`));
+        box.append(h('button', { class: 'primary up', disabled: s.gold < price, onclick: () => {
+          const r = this.cmd(() => sim.buyRank(0, typeId));
+          if (r.ok) { sfx.buy(); toast(`${d.name} level ${rank + 1}`); this.bottomSig = ''; this.renderBottom(); } else { sfx.error(); toast(r.reason ?? ''); }
+        } }, `Upgrade to level ${rank + 1}`, h('small', {}, `${fmt(price)}g`)));
+      }
+      m.append(box);
+    }
     if (!lab) {
       const row = h('div', { class: 'btnrow' });
       if (card && side === 0) row.append(h('button', { onclick: () => { this.cmd(() => sim.sellCard(0, card.id)); this.closeModal(); sfx.buy(); toast('Removed'); } }, `Remove (+${sellRefund(d, false)}g)`));

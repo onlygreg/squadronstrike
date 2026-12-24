@@ -3,6 +3,10 @@ import { BASTION_DEPTH, FIELD_H, FIELD_W, GRID_COLS, GRID_ROWS, HERO, SEARCH } f
 import { footprint, spawnCenter } from '../sim/grid';
 import { buildTopSheet, hasTop } from './topArt';
 import { baseArt, NEON, NRES, paintGround } from './neon';
+import UNITS3D from './units3d.json';
+import FIELD3D from './field3d.json';
+
+interface Meta3D { cellW: number; cellH: number; ox: number; oy: number; topPx: number; res: number }
 import { UNIT_BY_ID } from '../data/units';
 import type { Controller } from '../game/controller';
 import type { Sim } from '../sim/world';
@@ -31,7 +35,7 @@ const GROUND_FRONT = FIELD_W * DZ;
 export const T = 46;
 export const TV = 28;
 /** Height of the raised base platforms in px. */
-const HG = 18;
+const HG = FIELD3D.hg;
 /** Lane positions where the ramps down from each plateau start and end. */
 const RAMP0 = [BASTION_DEPTH + 10, BASTION_DEPTH + 12.5];
 const RAMP1 = [FIELD_H - BASTION_DEPTH - 12.5, FIELD_H - BASTION_DEPTH - 10];
@@ -105,6 +109,12 @@ export class BattleScene extends Phaser.Scene {
       p.img.setVisible(false);
     }
     ctrl.sinks.push(this);
+  }
+
+  /** Pre-rendered 3D unit sprite strips (tools/render3d), served from public/units. */
+  preload() {
+    for (const id of Object.keys(UNITS3D)) for (const side of [0, 1]) this.load.image(`u3_${id}_${side}`, `units/${id}_${side}.png`);
+    this.load.image('field3d', 'field.jpg');
   }
 
   create() {
@@ -184,6 +194,18 @@ export class BattleScene extends Phaser.Scene {
       const cy = RAMP0[1] + 1 + ((i * 37) % Math.max(1, Math.floor(RAMP1[0] - RAMP0[1] - 2)));
       craters.push([PX(0.8 + ((i * 53) % 64) / 10), PY(cy), 14 + ((i * 29) % 10) * 2.2]);
     }
+    // the 3D-rendered battlefield (tools/render3d/field.py) replaces the painted ground and bases
+    if (this.textures.exists('field3d')) {
+      const f = FIELD3D;
+      this.add.image(f.x0, f.y0, 'field3d').setOrigin(0, 0).setScale(1 / f.g).setDepth(5);
+      this.gridG = this.add.graphics().setDepth(8);
+      for (const side of [0, 1] as const) {
+        this.baseMuzzle[side] = [f.muzzle[side][0] - PX(FIELD_W / 2), f.muzzle[side][1] - (side === 0 ? PY(-3.1) : PY(FIELD_H - 0.2))];
+      }
+      this.baseSize = [150, 110];
+      void craters;
+      return;
+    }
     const key = 'ground';
     if (this.textures.exists(key)) this.textures.remove(key);
     const ct = this.textures.createCanvas(key, Math.ceil((x1 - x0) * G), Math.ceil((y1 - y0) * G))!;
@@ -223,6 +245,10 @@ export class BattleScene extends Phaser.Scene {
   }
   /** A point on a base's wall for shots that hit it. */
   private baseHitPoint(side: 0 | 1, id: number): [number, number] {
+    if (this.textures.exists('field3d')) {
+      const [bx, by] = FIELD3D.body[side];
+      return [bx + (((id * 37) % 100) / 100 - 0.5) * 90, by + (((id * 53) % 100) / 100 - 0.5) * 40];
+    }
     const y = side === 0 ? PY(-3.1) : PY(FIELD_H - 0.2);
     const [w, h] = this.baseSize;
     return [PX(FIELD_W / 2) + (((id * 37) % 100) / 100 - 0.5) * w * 0.6, y - (0.2 + ((id * 53) % 50) / 100) * h];
@@ -411,7 +437,13 @@ export class BattleScene extends Phaser.Scene {
     let a = this.arts.get(key);
     if (!a) {
       const def = UNIT_BY_ID[typeId];
-      if (hasTop(typeId)) {
+      const m3 = (UNITS3D as Record<string, Meta3D>)[typeId];
+      if (m3 && this.textures.exists(`u3_${typeId}_${side}`)) {
+        const k3 = `u3_${typeId}_${side}`;
+        const tex = this.textures.get(k3);
+        if (!tex.has('a0')) FRAMES.forEach((f, i) => tex.add(f, 0, i * m3.cellW, 0, m3.cellW, m3.cellH));
+        a = { key: k3, ox: m3.ox, oy: m3.oy, top: m3.topPx / RES, animated: true, flip: false, k: RES / m3.res / UNIT_SCALE * 1.0 };
+      } else if (hasTop(typeId)) {
         const sh = buildTopSheet(def, side, hero);
         const tex = this.textures.addCanvas(key, sh.canvas)!;
         FRAMES.forEach((f, i) => tex.add(f, 0, i * sh.cellW, 0, sh.cellW, sh.cellH));

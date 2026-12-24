@@ -283,3 +283,12 @@ rebuilds when a card's affordability changes. Checked with a headless phone test
 - A unit bar (buy without a grid) was started, then dropped when Greg asked for the arcade layout: overhead tilted view, high-ground bases with the grid on the ground, battle on the low ground. Taken: the layout and camera only. Not taken: the map, names or art.
 - Camera is vertical only (the lane fits the screen width); Base view is the opening view so the grid is the first thing you see.
 - Damage share raised to 18% from wave 14 so matches end (~7 min median, ~310 units peak in tools/army-size.ts) and losing shows earlier.
+
+## Phase 3: 3D-rendered art (2026-12-24)
+- Greg rejected both the chunky cartoon and the neon vector sample as cartoonish and cheap, and asked for a cyberpunk / synthwave look with high detail. Flat vector art can't get there, so units, bases and the battlefield are now real 3D models rendered with Blender's Cycles renderer (pip package `bpy`) and baked to sprites. The game still runs 2D sprites, so it stays fast with hundreds of units.
+- Everything is modelled procedurally in tools/render3d (kit.py, units.py, field.py). No third-party models or textures are used, so there are no licences to track.
+- The camera is orthographic at the game's tilt (asin(28/46) ≈ 37.5°), at 28 world px per metre, rendered at 3x. Your units are seen from behind and the enemy's from the front. Shadows are baked in with a shadow catcher, and near-transparent pixels are cleared so the sprites don't show box edges.
+- The battlefield (high grounds, ramps, wet road, street lamps, both bases, the city below) is one pre-rendered image, aligned pixel for pixel with the game projection. HG went from 18 to 36 px so the high grounds read as raised.
+- The canvas now renders at the phone's device pixel ratio (it rendered at 1x before, which blurred everything on iPhone).
+- Team colours are cyan for you and hot pink for the enemy, as light strips on the units and rings under them.
+- Sample only: rifleman, tank and drone. The other 15 units still use the old drawings until Greg approves the look.

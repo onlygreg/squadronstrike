@@ -1,4 +1,4 @@
-import { BASTION, RACE_NUMBERS } from '../src/data/balance';
+import { ARMY_HP_MULT, BASTION, RACE_NUMBERS } from '../src/data/balance';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { Bot } from '../src/ai/bot';
 import { UNIT_BY_ID } from '../src/data/units';
@@ -81,7 +81,7 @@ describe('upgrades', () => {
     sim.buyUpgrade(0, 'ticker', 'hp', 2);
     const t = sim.spawnAt(0, 'ticker', 4, 10);
     expect(t.dmgMult).toBeCloseTo(1.3);
-    expect(t.maxHp).toBeCloseTo(125 * 1.2 * IRON_HP);
+    expect(t.maxHp).toBeCloseTo(Math.round(125 * ARMY_HP_MULT.cog) * 1.2 * IRON_HP);
     expect(sim.attackInterval(t)).toBeCloseTo(1.0 / 1.5);
   });
   it('apply at once to living units, raising current HP by the same amount', () => {

@@ -133,3 +133,8 @@ export const FIXED_RES = { cog: 0, bloom: 0, gloam: 1 };
 /** Player-facing names for bodies and damage types (modern armies). */
 export const BODY_NAME = { light: 'Infantry', heavy: 'Armour', ethereal: 'Robotic' } as const;
 export const DMG_NAME = { pierce: 'Ballistic', blast: 'Explosive', arcane: 'Energy' } as const;
+/**
+ * [Phase 3c] Hit points per army in the one-army game. Measured with tools/race.sh (simplified rules,
+ * 160 matches per army): Iron Division won 86%, Rapid Response 23%, Spectre 41% before this.
+ */
+export const ARMY_HP_MULT: Record<string, number> = { cog: 0.8, bloom: 1.23, gloam: 0.97 };

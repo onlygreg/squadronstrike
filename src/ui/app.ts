@@ -144,6 +144,10 @@ export class App {
     sfx.unlock();
     this.lastDifficulty = d;
     this.ctrl = new Controller('match', { difficulty: d, army: this.army });
+    const ctrl = this.ctrl;
+    ctrl.paused = true;
+    const loading = setTimeout(() => toast('Loading armies…', 4000), 250);
+    this.scene.useArmies(ctrl.armies, () => { clearTimeout(loading); if (this.ctrl === ctrl) ctrl.paused = false; });
     this.scene.setController(this.ctrl);
     this.scene.recenter();
     this.selected = null;
@@ -159,6 +163,7 @@ export class App {
     this.teardown();
     sfx.unlock();
     this.ctrl = new Controller('lab', { seed: 1 });
+    this.scene.useArmies(null, () => {});
     this.scene.setController(this.ctrl);
     this.scene.recenter();
     this.buildHud();

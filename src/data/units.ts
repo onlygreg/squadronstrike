@@ -1,5 +1,5 @@
 import type { AbilityRef, AttackDef, Body, RaceId, Tier, UnitDef } from './types';
-import { MELEE_RANGE, SPROUT } from './balance';
+import { ARMY_HP_MULT, MELEE_RANGE, SPROUT } from './balance';
 
 const M = MELEE_RANGE;
 function atk(type: AttackDef['type'], range: number, hits: AttackDef['hits'], damage: number, interval: number, extra: Partial<AttackDef> = {}): AttackDef {
@@ -138,6 +138,8 @@ export const SPROUT_DEF: UnitDef = {
   attack: { type: 'pierce', range: M, hits: 'G', damage: SPROUT.damage, interval: SPROUT.interval },
   hp: SPROUT.hp, pack: 1, abilities: [], abilityText: 'Summoned by Seedfall. Lasts 12 s.', phase: 1, summoned: true,
 };
+
+for (const d of UNITS) d.hp = Math.round(d.hp * (ARMY_HP_MULT[d.race] ?? 1));
 
 export const UNIT_BY_ID: Record<string, UnitDef> = Object.fromEntries(
   [...UNITS, SPROUT_DEF].map((d) => [d.id, d]),

@@ -113,8 +113,32 @@ export class BattleScene extends Phaser.Scene {
 
   /** Pre-rendered 3D unit sprite strips (tools/render3d), served from public/units. */
   preload() {
-    for (const id of Object.keys(UNITS3D)) for (const side of [0, 1]) this.load.image(`u3_${id}_${side}`, `units/${id}_${side}.png`);
     this.load.image('field3d', 'field.jpg');
+  }
+
+  /**
+   * Load the 3D strips for the armies in this match and free the rest. All 18 units at full
+   * resolution are about 78 MB of GPU memory, too much to keep on older iPhones; two armies
+   * are about a third of that. Calls done() once the textures are ready.
+   */
+  useArmies(races: readonly string[] | null, done: () => void) {
+    const want = new Set(Object.keys(UNITS3D).filter((id) => !races || races.includes(UNIT_BY_ID[id]?.race)));
+    for (const id of Object.keys(UNITS3D)) {
+      if (want.has(id)) continue;
+      for (const side of [0, 1]) {
+        const k = `u3_${id}_${side}`;
+        if (this.textures.exists(k)) this.textures.remove(k);
+        for (const [ak, a] of this.arts) if (a.key === k) this.arts.delete(ak);
+      }
+    }
+    let queued = 0;
+    for (const id of want) for (const side of [0, 1]) {
+      const k = `u3_${id}_${side}`;
+      if (!this.textures.exists(k)) { this.load.image(k, `units/${id}_${side}.png`); queued++; }
+    }
+    if (!queued) { done(); return; }
+    this.load.once('complete', () => done());
+    this.load.start();
   }
 
   create() {
@@ -445,20 +469,24 @@ export class BattleScene extends Phaser.Scene {
         a = { key: k3, ox: m3.ox, oy: m3.oy, top: m3.topPx / RES, animated: true, flip: false, k: RES / m3.res / UNIT_SCALE * 1.0 };
       } else if (hasTop(typeId)) {
         const sh = buildTopSheet(def, side, hero);
+        if (this.textures.exists(key)) this.textures.remove(key);
         const tex = this.textures.addCanvas(key, sh.canvas)!;
         FRAMES.forEach((f, i) => tex.add(f, 0, i * sh.cellW, 0, sh.cellW, sh.cellH));
         a = { key, ox: sh.ox, oy: sh.oy, top: sh.top, animated: true, flip: false, k: RES / NRES };
       } else if (hasRig(typeId)) {
         const sh = buildSheet(def, side, hero);
+        if (this.textures.exists(key)) this.textures.remove(key);
         const tex = this.textures.addCanvas(key, sh.canvas)!;
         FRAMES.forEach((f, i) => tex.add(f, 0, i * sh.cellW, 0, sh.cellW, sh.cellH));
         a = { key, ox: sh.ox, oy: sh.oy, top: sh.top, animated: true, flip: side === 1, k: 1 };
       } else {
         const r = unitArt(def, side, hero);
+        if (this.textures.exists(key)) this.textures.remove(key);
         this.textures.addCanvas(key, r.canvas);
         a = { key, ox: r.ox, oy: r.oy, top: r.top, animated: false, flip: side === 1, k: 1 };
       }
-      this.arts.set(key, a);
+      // a 3D unit whose strip is still loading gets the vector art for now, not cached
+      if (!m3 || a.key.startsWith('u3_')) this.arts.set(key, a);
     }
     return a;
   }

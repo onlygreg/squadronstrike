@@ -245,7 +245,7 @@ describe('economy', () => {
     sim.spawnAt(0, 'rivetjack', 4, 41.5);
     sim.step();
     const dealt = BASTION.hp - sim.sides[1].bastionHp;
-    expect(dealt).toBeCloseTo((10 * 1.5 - 1) * 1.15 ** 2);
+    expect(dealt).toBeCloseTo((UNIT_BY_ID.rivetjack.attack!.damage * 1.5 - 1) * 1.15 ** 2);
   });
 });
 

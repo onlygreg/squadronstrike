@@ -1,4 +1,5 @@
 import { describe, expect, it, onTestFinished } from 'vitest';
+import { UNIT_BY_ID } from '../src/data/units';
 import { newSim, run, legacyRules } from './helpers';
 
 describe('Phase 1 abilities', () => {
@@ -7,7 +8,7 @@ describe('Phase 1 abilities', () => {
     sim.spawnAt(0, 'ticker', 4, 20);
     const t = sim.spawnAt(1, 'testDummy', 4, 23);
     run(sim, 3.05); // 4 shots at 0,1,2,3 s
-    expect(t.maxHp - t.hp).toBeCloseTo(7 * 1.5 * 5);
+    expect(t.maxHp - t.hp).toBeCloseTo(UNIT_BY_ID.ticker.attack!.damage * 1.5 * 5);
   });
   it('Spin-Up speeds the Gatling up to +100%', () => {
     const sim = newSim();

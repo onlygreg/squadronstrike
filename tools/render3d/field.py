@@ -62,11 +62,11 @@ def setup():
     nt.links.new(sep.outputs['Z'], ramp.inputs['Fac'])
     cr = ramp.color_ramp
     cr.elements[0].position = 0.5
-    cr.elements[0].color = (0.32, 0.2, 0.38, 1)
+    cr.elements[0].color = (0.45, 0.14, 0.5, 1)
     cr.elements[1].position = 1.0
-    cr.elements[1].color = (0.16, 0.18, 0.26, 1)
+    cr.elements[1].color = (0.1, 0.2, 0.34, 1)
     e = cr.elements.new(0.62)
-    e.color = (0.22, 0.18, 0.3, 1)
+    e.color = (0.32, 0.12, 0.42, 1)
     nt.links.new(ramp.outputs['Color'], bg.inputs['Color'])
     bg.inputs['Strength'].default_value = 0.75
     light('moon', 'SUN', (0, 0, 10), (35, 0, -40), 3.4, (0.95, 0.9, 1.0))
@@ -128,8 +128,8 @@ def asphalt_mat():
     mr = nt.nodes.new('ShaderNodeMapRange')
     mr.inputs['From Min'].default_value = 0.4
     mr.inputs['From Max'].default_value = 0.56
-    mr.inputs['To Min'].default_value = 0.02
-    mr.inputs['To Max'].default_value = 0.6
+    mr.inputs['To Min'].default_value = 0.1
+    mr.inputs['To Max'].default_value = 0.45
     nt.links.new(n.outputs['Fac'], mr.inputs['Value'])
     nt.links.new(mr.outputs['Result'], b.inputs['Roughness'])
     g = nt.nodes.new('ShaderNodeTexNoise')
@@ -255,6 +255,15 @@ def low_ground():
         box((0.4, y1 - y0, 0.25), (k * (w + 0.2), (y0 + y1) / 2, 0.12), curb, None, 0.03)
         strip((k * (w + 0.02), y0, 0.26), (k * (w + 0.02), y1, 0.26), vio, 0.05, 0.03)
         box((1.5, y1 - y0, 0.25), (k * (w + 1.15), (y0 + y1) / 2, -0.6), mat('dirt', (0.02, 0.018, 0.02), rough=0.9), None, 0.0)
+    for i, (yy, c) in enumerate(((0.2, (1.0, 0.2, 0.6)), (0.5, (0.55, 0.25, 1.0)), (0.8, (0.1, 0.8, 1.0)))):
+        ld = bpy.data.lights.new('wash', 'AREA')
+        ld.energy = 900
+        ld.color = c
+        ld.shape = 'DISK'
+        ld.size = 14
+        wo = bpy.data.objects.new('wash', ld)
+        wo.location = ((i - 1) * 2.5, y0 + (y1 - y0) * yy, 7)
+        bpy.context.scene.collection.objects.link(wo)
     # worn road dashes down the middle
     paint = mat('paint', (0.55, 0.48, 0.25), rough=0.5, noise=0.6)
     yy = y0 + 0.5
@@ -274,7 +283,7 @@ def low_ground():
             box((0.9, 0.18, 0.1), (x - k * 0.4, yy, 3.0), pole, None, 0.02)
             box((0.5, 0.1, 0.04), (x - k * 0.55, yy, 2.94), neon('lamp%d' % i, c, 14), None, 0.01)
             ld = bpy.data.lights.new('sl', 'SPOT')
-            ld.energy = 1500
+            ld.energy = 2400
             ld.color = c
             ld.spot_size = math.radians(95)
             ld.spot_blend = 0.6

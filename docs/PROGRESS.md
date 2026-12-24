@@ -35,3 +35,9 @@ Phase 1 milestones (section 13 of the brief).
 - [x] Units survive and pile up (damage ramp), unit cap 400, crowd-mode rendering, auto zoom-out.
 - [x] Modern-war scenery and command bunkers.
 - [x] Soldiers redrawn with realistic proportions.
+
+## Phase 3: simple play, overhead view
+- [x] One army per side, auto tiers, strength meter, team rings, non-blocking hints, pause on menus.
+- [x] Overhead tilted view: high-ground bases and grids, low-ground battlefield, ramps and chevrons.
+- [x] Pick a unit in the build panel, tap a tile to place it; Base / Battle camera buttons.
+- [ ] Greg's feedback on the new view; balance pass for one-army play.

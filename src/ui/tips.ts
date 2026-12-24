@@ -23,14 +23,18 @@ export class Tips {
     this.el?.remove();
     this.el = h('div', { class: 'hint' });
     this.app.ui.append(this.el);
-    this.say('👇 Tap a unit to add it to your army', true);
+    this.say('👇 Pick a unit in the panel, then tap a tile on your grid', true);
+  }
+
+  picked() {
+    if (!this.boughtAny) this.say('Now tap an empty tile on your grid (the blue tiles)', true);
   }
 
   bought() {
     this.lastBuyTime = this.app.ctrl?.sim.time ?? 0;
     if (!this.boughtAny) {
       this.boughtAny = true;
-      this.say('It joins every wave from now on. Keep adding units as gold comes in!', false, 7);
+      this.say('Placed! Every 20 s each unit on your grid sends a soldier into battle. Keep filling tiles!', false, 7);
     }
   }
 

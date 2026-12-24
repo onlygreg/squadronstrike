@@ -11,6 +11,7 @@ import type { CmdResult } from '../sim/world';
 import { sfx } from './audio';
 import { clear, h, longPress, patch, toast } from './dom';
 import { iconUrl } from './icons';
+import { cellAt, footprint } from '../sim/grid';
 import { LabTools } from './lab';
 import { deleteSave, listSaves, saveFormation } from './saves';
 import { setFpsCounter } from './fps';
@@ -129,6 +130,9 @@ export class App {
     this.ctrl = new Controller('match', { difficulty: d, army: this.army });
     this.scene.setController(this.ctrl);
     this.scene.recenter();
+    this.selected = null;
+    this.scene.placing = null;
+    this.scene.onTileTap = (c, r) => this.tileTap(c, r);
     this.buildHud();
     this.buildBottom();
     this.tips.start();
@@ -224,6 +228,9 @@ export class App {
   }
 
   private bottomSig = '';
+  /** Unit type picked in the build panel; tapping a free tile places it. */
+  selected: string | null = null;
+
   private renderBottom() {
     const ctrl = this.ctrl!;
     const sim = ctrl.sim;
@@ -231,52 +238,86 @@ export class App {
     const units = PHASE1_UNITS.filter((d) => d.race === ctrl.armies[0]).sort((a, b) => a.tier - b.tier || a.cost - b.cost);
     const counts = new Map<string, number>();
     for (const c of s.cards) counts.set(c.typeId, (counts.get(c.typeId) ?? 0) + 1);
-    const sig = JSON.stringify([s.tech, units.map((d) => [d.cost <= s.gold, counts.get(d.id) ?? 0])]);
+    const sig = JSON.stringify([s.tech, this.selected, Math.floor(s.gold), units.map((d) => counts.get(d.id) ?? 0)]);
     if (sig === this.bottomSig) return;
     this.bottomSig = sig;
-    patch(this.bottom, ...units.map((d) => {
+    const sel = this.selected ? UNIT_BY_ID[this.selected] : null;
+    const info = h('div', { class: 'bp-info' },
+      h('div', { class: 'bp-gold' }, gold(s.gold)),
+      sel ? h('div', { class: 'bp-sel' }, h('b', {}, sel.name), h('small', {}, `${sel.cost}g · tap a tile`)) : h('div', { class: 'bp-sel dim' }, 'Pick a unit, then tap a tile'),
+      h('div', { class: 'bp-view' },
+        h('button', { class: this.scene.view === 'base' ? 'on' : '', onclick: () => { this.scene.showBase(); this.bottomSig = ''; this.renderBottom(); } }, 'Base'),
+        h('button', { class: this.scene.view === 'battle' ? 'on' : '', onclick: () => { this.scene.showBattle(); this.bottomSig = ''; this.renderBottom(); } }, 'Battle')));
+    const grid = h('div', { class: 'bp-units' }, ...units.map((d) => {
       const locked = d.tier > s.tech;
       const n = counts.get(d.id) ?? 0;
-      const btn = h('button', { class: 'unit' + (locked ? ' locked' : '') + (!locked && d.cost > s.gold ? ' poor' : ''), 'aria-label': d.name,
-        onclick: () => this.buyUnit(d.id) },
+      const btn = h('button', { class: 'unit' + (locked ? ' locked' : '') + (!locked && d.cost > s.gold ? ' poor' : '') + (this.selected === d.id ? ' sel' : ''), 'aria-label': d.name,
+        onclick: () => this.pickUnit(d.id) },
         h('img', { src: iconUrl(d.id, 0) }),
         n ? h('b', { class: 'count' }, `×${n}`) : null,
-        h('span', { class: 'nm' }, d.name),
-        h('small', {}, locked ? `Wave ${d.tier === 2 ? AUTO_TECH.t2 : AUTO_TECH.t3}` : `${d.cost}g`));
+        h('small', {}, locked ? `W${d.tier === 2 ? AUTO_TECH.t2 : AUTO_TECH.t3}` : `${d.cost}g`));
       longPress(btn, () => this.openInfo(d.id, null, 0));
       return btn;
     }));
+    patch(this.bottom, info, grid);
   }
 
-  /** One tap: pay and add the unit to the army; it joins every wave from the next one on. */
-  buyUnit(typeId: string) {
-    const sim = this.ctrl!.sim;
-    const s = sim.sides[0];
+  pickUnit(typeId: string) {
+    const s = this.ctrl!.sim.sides[0];
     const d = UNIT_BY_ID[typeId];
     if (d.tier > s.tech) {
       sfx.error();
       toast(`${d.name} unlocks at wave ${d.tier === 2 ? AUTO_TECH.t2 : AUTO_TECH.t3}`);
       return;
     }
+    this.selected = this.selected === typeId ? null : typeId;
+    this.scene.placing = this.selected;
+    if (this.selected) {
+      this.scene.showBase();
+      this.tips.picked();
+    }
+    this.bottomSig = '';
+    this.renderBottom();
+  }
+
+  /** Tap on one of your tiles: place the picked unit there, or show the unit already standing on it. */
+  tileTap(col: number, row: number) {
+    const sim = this.ctrl!.sim;
+    const s = sim.sides[0];
+    const here = cellAt(s.cards, (id) => UNIT_BY_ID[id], col, row);
+    if (!this.selected) {
+      if (here) this.openInfo(here.typeId, here.id, 0);
+      return;
+    }
+    if (here) {
+      this.openInfo(here.typeId, here.id, 0);
+      return;
+    }
+    const d = UNIT_BY_ID[this.selected];
     if (s.gold < d.cost) {
       sfx.error();
       toast(`Need ${d.cost - Math.floor(s.gold)} more gold`);
       return;
     }
-    const spot = autoSpot(sim, 0, d);
-    if (!spot) {
-      sfx.error();
-      toast('Your army is full');
-      return;
+    // big units cover 2×2 tiles: try the spots that include the tapped tile
+    const tries = footprint(d) === 2 ? [[col, row], [col - 1, row], [col, row - 1], [col - 1, row - 1]] : [[col, row]];
+    for (const [c, r] of tries) {
+      if (sim.canPlace(0, d.id, c, r)) continue;
+      const res = this.cmd(() => sim.placeCard(0, d.id, c, r));
+      if (res.ok) {
+        sfx.buy();
+        this.tips.bought();
+        if (s.gold < d.cost) {
+          this.selected = null;
+          this.scene.placing = null;
+        }
+        this.bottomSig = '';
+        this.renderBottom();
+        return;
+      }
     }
-    const r = this.cmd(() => sim.placeCard(0, typeId, spot.col, spot.row));
-    if (r.ok) {
-      sfx.buy();
-      this.tips.bought();
-    } else {
-      sfx.error();
-      toast(r.reason ?? '');
-    }
+    sfx.error();
+    toast('No room there');
   }
 
   // ───────────────────────────── modals ─────────────────────────────
@@ -356,7 +397,10 @@ export class App {
       h('div', { class: 'ability' }, d.abilityText || 'No special ability.', h('div', { class: 'sub', style: { marginTop: '4px' } }, `Trait: ${race.trait}`)),
     );
     if (!lab) {
-      m.append(h('div', { class: 'btnrow' }, h('button', { class: 'primary', onclick: () => this.closeModal() }, 'Close')));
+      const row = h('div', { class: 'btnrow' });
+      if (card && side === 0) row.append(h('button', { onclick: () => { this.cmd(() => sim.sellCard(0, card.id)); this.closeModal(); sfx.buy(); toast('Removed'); } }, `Remove (+${sellRefund(d, false)}g)`));
+      row.append(h('button', { class: 'primary', onclick: () => this.closeModal() }, 'Close'));
+      m.append(row);
       return;
     }
     if (a) {

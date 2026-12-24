@@ -277,3 +277,9 @@ rebuilds when a card's affordability changes. Checked with a headless phone test
   20% -> 30% and Spectre first strike +75% -> +50%: 45/47/59. Combat Mech 2000 -> 1800 HP and Quadcopter damage
   9 -> 8: 41/52/57. Spectre stays a little ahead; the larger 400-match check is too slow to run per change now
   (matches are longer with big armies), so it is a follow-up. Median match 8.6 min, peak ~350 units.
+
+## Phase 3: simple play and overhead view (2026-12-24)
+- Newbie playtest at phone size found: the match opened on a spreadsheet-like grid sheet with tips covering it while the prep timer ran; info popups kept the game running; no sign of losing until the base fell; both armies merged into one blob; too many controls. Fixed by one army per side, auto tiers, a strength meter, team rings, non-blocking hints and pause on menus.
+- A unit bar (buy without a grid) was started, then dropped when Greg asked for the arcade layout: overhead tilted view, high-ground bases with the grid on the ground, battle on the low ground. Taken: the layout and camera only. Not taken: the map, names or art.
+- Camera is vertical only (the lane fits the screen width); Base view is the opening view so the grid is the first thing you see.
+- Damage share raised to 18% from wave 14 so matches end (~7 min median, ~310 units peak in tools/army-size.ts) and losing shows earlier.

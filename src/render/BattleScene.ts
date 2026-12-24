@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { BASTION_DEPTH, FIELD_H, FIELD_W, HERO, SEARCH } from '../data/balance';
+import { BASTION_DEPTH, FIELD_H, FIELD_W, GRID_COLS, GRID_ROWS, HERO, SEARCH } from '../data/balance';
+import { footprint, spawnCenter } from '../sim/grid';
 import { UNIT_BY_ID } from '../data/units';
 import type { Controller } from '../game/controller';
 import type { Sim } from '../sim/world';
@@ -17,16 +18,32 @@ import { backlineTexture, bunkerTexture, craterTexture, frontlineTexture, skylin
 export const LX = 48; // world px per cell along the lane
 const DZ = 16; // world px per column of depth
 /** Units are drawn bigger than their footprint: chunky and readable, Age-of-War style. */
-const UNIT_SCALE = 1.5;
+const UNIT_SCALE = 0.9;
 const FLY = 62; // fallback height of flyers' bodies
 /** Flyers float this much higher than their art already sits, so they clear the ground army's heads. */
 const FLY_LIFT = 34;
 const L = FIELD_H * LX;
 const GROUND_FRONT = FIELD_W * DZ;
-const sx = (y: number) => y * LX;
-const sz = (x: number) => x * DZ;
+// Overhead tilted view (Phase 3): the lane runs up the screen, your base at the bottom on high ground, the enemy's at
+// the top, the battle on the low ground between. T = px per cell across, TV = px per cell along the lane (tilted).
+export const T = 46;
+export const TV = 28;
+/** Height of the raised base platforms in px. */
+const HG = 18;
+/** Lane positions where the ramps down from each plateau start and end. */
+const RAMP0 = [BASTION_DEPTH + 10, BASTION_DEPTH + 12.5];
+const RAMP1 = [FIELD_H - BASTION_DEPTH - 12.5, FIELD_H - BASTION_DEPTH - 10];
+export function hg(y: number): number {
+  if (y <= RAMP0[0] || y >= RAMP1[1]) return HG;
+  if (y < RAMP0[1]) return HG * (1 - (y - RAMP0[0]) / (RAMP0[1] - RAMP0[0]));
+  if (y > RAMP1[0]) return HG * ((y - RAMP1[0]) / (RAMP1[1] - RAMP1[0]));
+  return 0;
+}
+/** World px from sim coordinates: x across the lane (columns), y along it. */
+export const PX = (x: number) => (x - FIELD_W / 2) * T;
+export const PY = (y: number) => (FIELD_H - y) * TV - hg(y);
 /** On-screen cell size (CSS px) at zoom 1: about 11 cells across a portrait iPhone. */
-const CELL_SCREEN = 42;
+const BASE_SCALE = 0.45;
 
 interface Proj { img: Phaser.GameObjects.Image; active: boolean; t: number; dur: number; x0: number; y0: number; x1: number; y1: number; arc: number; boom: boolean; spin: boolean }
 interface Fx { img: Phaser.GameObjects.Image; active: boolean; t: number; dur: number; vx: number; vy: number; g: number; s0: number; s1: number; a0: number; rot: number; floor?: number; rotMax?: number }
@@ -90,14 +107,7 @@ export class BattleScene extends Phaser.Scene {
 
   create() {
     const tex = this.textures;
-    tex.addCanvas('sky', warSkyTexture());
-    tex.addCanvas('hillsFar', skylineTexture('#8c93a3', 120, 5, false));
-    tex.addCanvas('hillsMid', skylineTexture('#76706a', 200, 9, true));
-    tex.addCanvas('smoke', smokeColumnTexture());
-    tex.addCanvas('frontline', frontlineTexture());
-    tex.addCanvas('backline', backlineTexture());
     tex.addCanvas('crater', craterTexture());
-    tex.addCanvas('cloud', cloudTexture());
     tex.addCanvas('fort0', bunkerTexture(0));
     tex.addCanvas('fort1', bunkerTexture(1));
     tex.addCanvas('shadow', blobShadow());
@@ -142,16 +152,15 @@ export class BattleScene extends Phaser.Scene {
     }
 
     const cam = this.cameras.main;
-    cam.setBackgroundColor('#a3a3a8');
+    cam.setBackgroundColor('#26252a');
     this.input.addPointer(1);
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.onDown(p));
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.onMove(p));
-    this.input.on('pointerup', () => this.onUp());
+    this.input.on('pointerup', (p: Phaser.Input.Pointer) => this.onUp(p));
     this.input.on('wheel', (_p: unknown, _o: unknown, dx: number, dy: number) => {
-      if (Math.abs(dx) > Math.abs(dy)) {
-        this.focusY = Phaser.Math.Clamp(this.focusY + dx / 40, 0, FIELD_H);
-        this.followUntil = this.time.now + 5000;
-      } else this.userZoom = Phaser.Math.Clamp(this.userZoom * (dy > 0 ? 0.9 : 1.1), this.minZoom(), 1.8);
+      void dx;
+      this.view = 'free';
+      this.camY = this.clampCamY(this.camY + dy * 0.6);
     });
     this.scale.on('resize', () => this.layoutCamera());
     this.layoutCamera();
@@ -159,78 +168,209 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private drawScenery() {
-    const span = L + 6000;
-    this.add.image(-3000, -3200, 'sky').setOrigin(0, 0).setDisplaySize(span, 3200 + 120).setDepth(0);
-    for (let i = 0; i < 9; i++) {
-      const img = this.add.image(-600 + i * 380, -360 - ((i * 71) % 5) * 45, 'cloud').setDepth(1).setScrollFactor(0.2, 1).setAlpha(0.55).setTint(0x9a948e);
-      img.setScale(0.9 + ((i * 37) % 10) / 15, 0.6 + ((i * 37) % 10) / 30);
-      this.clouds.push({ img, v: 4 + ((i * 13) % 7) });
+    const W = FIELD_W * T;
+    const left = PX(0);
+    const right = PX(FIELD_W);
+    const wing = 1.0 * T; // plateaus are wider than the lane
+    const g = this.add.graphics().setDepth(5);
+    // the world outside: dark broken ground far below
+    g.fillStyle(0x2a292d, 1);
+    g.fillRect(left - 3000, PY(FIELD_H) - 3000, W + 6000, PY(0) - PY(FIELD_H) + 6000);
+    g.fillStyle(0x333238, 1);
+    for (let i = 0; i < 160; i++) {
+      const x = left - 600 + ((i * 97) % (W + 1200));
+      const y = PY(FIELD_H) - 500 + ((i * 211) % (PY(0) - PY(FIELD_H) + 1000));
+      if (x > left - wing && x < right + wing) continue;
+      g.fillEllipse(x, y, 20 + (i % 5) * 8, 8 + (i % 3) * 4);
     }
-    for (let x = -3000; x < L + 3000; x += 1022) {
-      this.add.image(x, -420, 'hillsFar').setOrigin(0, 0).setDepth(2).setScrollFactor(0.35, 1);
-      this.add.image(x, -350, 'hillsMid').setOrigin(0, 0).setDepth(3).setScrollFactor(0.65, 1);
+    // low ground battlefield: packed dirt with tyre tracks, edged by rubble
+    const lowTop = PY(RAMP1[0]);
+    const lowBot = PY(RAMP0[1]);
+    g.fillStyle(0x6e6457, 1);
+    g.fillRect(left - 10, lowTop, W + 20, lowBot - lowTop);
+    g.fillStyle(0x625948, 1);
+    for (let k = 0; k < 4; k++) g.fillRect(left + W * (0.18 + k * 0.21), lowTop, 6, lowBot - lowTop);
+    g.fillStyle(0x4a4239, 1);
+    g.fillRect(left - 16, lowTop, 10, lowBot - lowTop);
+    g.fillRect(right + 6, lowTop, 10, lowBot - lowTop);
+    // the two raised plateaus with floor plates, their ramps and cliff faces
+    const plate = (side: 0 | 1) => {
+      const front = side === 0 ? RAMP0[0] : RAMP1[1];
+      const yA = side === 0 ? PY(front) : PY(FIELD_H + 7);
+      const yB = side === 0 ? PY(-7) : PY(front);
+      g.fillStyle(0x8b8e94, 1);
+      g.fillRect(left - wing, yA, W + 2 * wing, yB - yA);
+      g.lineStyle(2, 0x6f7278, 1);
+      for (let x = left - wing; x <= right + wing + 1; x += T) g.lineBetween(x, yA, x, yB);
+      for (let y = yA; y <= yB; y += TV) g.lineBetween(left - wing, y, right + wing, y);
+      // team trim along the plateau's outer edges
+      g.fillStyle(side === 0 ? 0x2d8fd8 : 0xd8324a, 1);
+      g.fillRect(left - wing - 8, yA, 8, yB - yA);
+      g.fillRect(right + wing, yA, 8, yB - yA);
+      // ramp: steps down to the low ground, across the lane
+      const r0 = side === 0 ? RAMP0 : RAMP1;
+      const ry0 = PY(r0[1]);
+      const ry1 = PY(r0[0]);
+      const ya = Math.min(ry0, ry1);
+      const yb = Math.max(ry0, ry1);
+      g.fillStyle(0x7d7f84, 1);
+      g.fillRect(left, ya, W, yb - ya);
+      g.lineStyle(2, 0x66686d, 1);
+      for (let k = 1; k < 6; k++) g.lineBetween(left, ya + ((yb - ya) * k) / 6, right, ya + ((yb - ya) * k) / 6);
+      // cliff faces either side of the ramp (the enemy plateau's face looks at us; ours faces away: a dark lip)
+      if (side === 1) {
+        g.fillStyle(0x55575d, 1);
+        g.fillRect(left - wing, yB, wing, HG + 6);
+        g.fillRect(right, yB, wing, HG + 6);
+        g.fillStyle(0x45474c, 1);
+        for (let x = left - wing; x < left; x += 14) g.fillRect(x, yB + 4, 6, HG);
+        for (let x = right; x < right + wing; x += 14) g.fillRect(x, yB + 4, 6, HG);
+      } else {
+        g.fillStyle(0x3a3b40, 1);
+        g.fillRect(left - wing, yA - 6, wing, 6);
+        g.fillRect(right, yA - 6, wing, 6);
+      }
+    };
+    plate(0);
+    plate(1);
+    // chevrons on each ramp pointing at the enemy
+    const chev = (side: 0 | 1) => {
+      const y = side === 0 ? PY(RAMP0[0] + 1.2) : PY(RAMP1[1] - 1.2);
+      const dir = side === 0 ? -1 : 1;
+      const c = this.add.graphics().setDepth(7);
+      c.lineStyle(7, side === 0 ? 0x4fc8ff : 0xff5a70, 0.85);
+      for (const cx of [-1.5, 0, 1.5]) {
+        for (const k of [0, 1]) {
+          const yy = y + dir * k * 12;
+          c.beginPath();
+          c.moveTo(PX(FIELD_W / 2 + cx) - 18, yy - dir * 10);
+          c.lineTo(PX(FIELD_W / 2 + cx), yy);
+          c.lineTo(PX(FIELD_W / 2 + cx) + 18, yy - dir * 10);
+          c.strokePath();
+        }
+      }
+    };
+    chev(0);
+    chev(1);
+    // craters on the low ground
+    for (let i = 0; i < 10; i++) {
+      const cy = RAMP0[1] + 1 + ((i * 37) % Math.max(1, Math.floor(RAMP1[0] - RAMP0[1] - 2)));
+      this.add.image(PX(0.8 + ((i * 53) % 64) / 10), PY(cy), 'crater').setDepth(6).setScale(0.35 + ((i * 29) % 10) / 40).setAlpha(0.85);
     }
-    // smoke columns rising behind the lines
-    for (let i = 0; i < 7; i++) {
-      const sm = this.add.image(-400 + i * 520 + ((i * 131) % 200), -40, 'smoke').setOrigin(0.5, 1).setDepth(2.5).setScrollFactor(0.5, 1);
-      sm.setTint(i % 3 ? 0x3e3a38 : 0x5e5a56).setAlpha(0.9).setScale(0.55 + ((i * 53) % 10) / 30);
-    }
-
-    const g = this.add.graphics().setDepth(10);
-    // scorched field
-    g.fillStyle(0x8a8455, 1);
-    g.fillRect(-3000, -60, span, GROUND_FRONT + 120);
-    g.lineStyle(6, 0x5e5a3a, 1);
-    g.lineBetween(-3000, -60, span, -60);
-    // asphalt road the armies fight on
-    g.fillStyle(0x6f6c68, 1);
-    g.fillRect(-3000, -18, span, GROUND_FRONT + 30);
-    g.fillStyle(0x64615d, 1);
-    for (let x = -3000; x < span; x += 70) g.fillRect(x + ((x * 7) % 40), GROUND_FRONT * 0.5 + ((x * 13) % 70) - 35, 26, 3);
-    // faded centre line
-    g.fillStyle(0xcfc49a, 0.7);
-    for (let x = -3000; x < span; x += 90) g.fillRect(x, GROUND_FRONT * 0.5 - 2, 46, 5);
-    g.lineStyle(4, 0x4c4a47, 1);
-    g.lineBetween(-3000, -18, span, -18);
-    g.lineBetween(-3000, GROUND_FRONT + 12, span, GROUND_FRONT + 12);
-    // front edge: churned earth
-    g.fillStyle(0x7d7650, 1);
-    g.fillRect(-3000, GROUND_FRONT + 12, span, 48);
-    g.fillStyle(0x5b4a3a, 1);
-    g.fillRect(-3000, GROUND_FRONT + 60, span, 3000);
-    g.lineStyle(6, 0x1d1530, 0.8);
-    g.lineBetween(-3000, GROUND_FRONT + 60, span, GROUND_FRONT + 60);
-    g.fillStyle(0x4a3c30, 1);
-    for (let x = -3000; x < span; x += 90) g.fillRoundedRect(x + ((x * 11) % 50), GROUND_FRONT + 150 + ((x * 7) % 80), 46, 20, 8);
-    // craters on the road
-    for (let i = 0; i < 14; i++) {
-      const cx = sx(4 + ((i * 37) % (FIELD_H - 8)));
-      this.add.image(cx, 10 + ((i * 53) % Math.max(1, GROUND_FRONT - 20)), 'crater').setDepth(11).setScale(0.35 + ((i * 29) % 10) / 40).setAlpha(0.8);
-    }
-    // barriers behind the road, sandbags and wire in front of it
-    for (let x = -3000; x < L + 3000; x += 1024) {
-      this.add.image(x, -10, 'backline').setOrigin(0, 1).setDepth(9);
-      this.add.image(x, GROUND_FRONT + 92, 'frontline').setOrigin(0, 1).setDepth(900);
-    }
-
-    // formation zones: faint team tint on the road
-    g.fillStyle(TEAM_HEX[0], 0.1);
-    g.fillRect(sx(BASTION_DEPTH), -18, 10 * LX, GROUND_FRONT + 30);
-    g.fillStyle(TEAM_HEX[1], 0.1);
-    g.fillRect(sx(FIELD_H - BASTION_DEPTH - 10), -18, 10 * LX, GROUND_FRONT + 30);
-    // forts
-    this.add.image(sx(1) - 40, GROUND_FRONT * 0.55, 'fort0').setOrigin(0.5, 1).setScale(1 / RES).setDepth(95);
-    this.add.image(sx(FIELD_H - 1) + 40, GROUND_FRONT * 0.55, 'fort1').setOrigin(0.5, 1).setScale(1 / RES).setFlipX(true).setDepth(95);
+    // the grid tiles (redrawn when cards change) sit on the plateaus
+    this.gridG = this.add.graphics().setDepth(8);
+    // bases on the back of each plateau
+    this.add.image(PX(FIELD_W / 2), PY(-2.2), 'fort0').setOrigin(0.5, 1).setScale(BASE_SCALE / RES).setDepth(100 + PY(-2.2));
+    this.add.image(PX(FIELD_W / 2), PY(FIELD_H - 0.2), 'fort1').setOrigin(0.5, 1).setScale(BASE_SCALE / RES).setFlipX(true).setDepth(100 + PY(FIELD_H - 0.2));
   }
 
+  /** Where each base's turret fires from (world px). */
+  private turretMuzzle(side: 0 | 1): [number, number] {
+    const y = side === 0 ? PY(-2.2) : PY(FIELD_H - 0.2);
+    return [PX(FIELD_W / 2) + (side === 0 ? 1 : -1) * 89 * BASE_SCALE, y - 248 * BASE_SCALE];
+  }
+  /** A point on a base's wall for shots that hit it. */
+  private baseHitPoint(side: 0 | 1, id: number): [number, number] {
+    const y = side === 0 ? PY(-2.2) : PY(FIELD_H - 0.2);
+    return [PX(FIELD_W / 2) + (((id * 37) % 80) - 40) * BASE_SCALE, y - (80 + ((id * 53) % 120)) * BASE_SCALE];
+  }
+
+  // ───────────────────────────── grid on the ground ─────────────────────────────
+
+  gridG!: Phaser.GameObjects.Graphics;
+  /** Unit type the player is placing (highlights free tiles). */
+  placing: string | null = null;
+  /** Called with (col, row) when the player taps one of their own tiles. */
+  onTileTap: ((col: number, row: number) => void) | null = null;
+  private gridSig = '';
+  private ghosts = new Map<number, Phaser.GameObjects.Image>();
+
+  /** Lane position (sim y) of the centre of a tile row, for a side. */
+  private static rowY(side: 0 | 1, row: number): number {
+    const y = BASTION_DEPTH + (GRID_ROWS - row) + 0.5;
+    return side === 0 ? y : FIELD_H - y;
+  }
+
+  private drawGrid(sim: Sim) {
+    const sig = JSON.stringify([this.placing, sim.sides.map((s) => s.cards.map((c) => [c.id, c.col, c.row]))]);
+    if (sig === this.gridSig) return;
+    this.gridSig = sig;
+    const g = this.gridG;
+    g.clear();
+    for (const side of [0, 1] as const) {
+      const cards = sim.sides[side].cards;
+      const taken = new Set<string>();
+      for (const c of cards) {
+        const f = footprint(UNIT_BY_ID[c.typeId]);
+        for (let dc = 0; dc < f; dc++) for (let dr = 0; dr < f; dr++) taken.add(`${c.col + dc},${c.row + dr}`);
+      }
+      for (let row = 1; row <= GRID_ROWS; row++) {
+        for (let col = 0; col < GRID_COLS; col++) {
+          const cx = side === 0 ? col + 0.5 : FIELD_W - col - 0.5;
+          const cy = BattleScene.rowY(side, row);
+          const x0 = PX(cx - 0.44);
+          const x1 = PX(cx + 0.44);
+          const y0 = PY(cy + 0.44);
+          const y1 = PY(cy - 0.44);
+          const occ = taken.has(`${col},${row}`);
+          const hot = side === 0 && this.placing !== null && !occ;
+          g.fillStyle(occ ? (side === 0 ? 0x5d6470 : 0x5f5a62) : hot ? 0x4b7aa8 : 0x666a72, 1);
+          g.fillRoundedRect(x0, y0, x1 - x0, y1 - y0, 5);
+          g.lineStyle(occ ? 3 : 2, occ ? (side === 0 ? 0xffd24a : 0xff6a7a) : hot ? 0x8fd8ff : 0x50535a, 1);
+          g.strokeRoundedRect(x0, y0, x1 - x0, y1 - y0, 5);
+        }
+      }
+    }
+    // units standing on their tiles (the spawners): one still figure per card
+    const live = new Set<number>();
+    for (const side of [0, 1] as const) {
+      for (const c of sim.sides[side].cards) {
+        const key = side * 1e6 + c.id;
+        live.add(key);
+        const def = UNIT_BY_ID[c.typeId];
+        const p = spawnCenter(side, def, c.col, c.row);
+        const art = this.art(c.typeId, side, !!c.hero);
+        let img = this.ghosts.get(key);
+        if (!img) {
+          img = this.add.image(0, 0, art.key, art.animated ? 'a0' : undefined);
+          this.ghosts.set(key, img);
+        }
+        img.setTexture(art.key, art.animated ? 'a0' : undefined).setOrigin(art.ox, art.oy).setFlipX(side === 1)
+          .setPosition(PX(p.x), PY(p.y) + 4 - (def.flying ? FLY_LIFT * 0.5 : 0)).setScale(UNIT_SCALE / RES).setAlpha(side === 0 ? 0.9 : 0.75)
+          .setDepth(99 + PY(p.y));
+      }
+    }
+    for (const [k, img] of this.ghosts) if (!live.has(k)) {
+      img.destroy();
+      this.ghosts.delete(k);
+    }
+  }
+
+  /** World point -> own tile (col, row), or null. */
+  private tileAt(wx: number, wy: number): { col: number; row: number } | null {
+    const x = wx / T + FIELD_W / 2;
+    const y = FIELD_H - (wy + HG) / TV;
+    const col = Math.floor(x);
+    const row = BASTION_DEPTH + GRID_ROWS - Math.floor(y);
+    if (col < 0 || col >= GRID_COLS || row < 1 || row > GRID_ROWS) return null;
+    return { col, row };
+  }
+
+  // ───────────────────────────── camera ─────────────────────────────
+
+  /** World Y of the camera centre. */
+  camY = 0;
+  view: 'base' | 'battle' | 'free' = 'base';
+  /** CSS px covered at the top (HUD) and bottom (build panel). */
+  insets = { top: 118, bottom: 150 };
+
   private baseZoom() {
-    return CELL_SCREEN / LX;
+    const cam = this.cameras.main;
+    return Math.min(1.25, cam.width / (FIELD_W * T + 2 * T + 20));
   }
 
   minZoom() {
-    // whole lane fits the screen width
-    const cam = this.cameras.main;
-    return Math.min(1, cam.width / (L + 200) / this.baseZoom());
+    return 0.6;
   }
 
   layoutCamera() {
@@ -238,38 +378,70 @@ export class BattleScene extends Phaser.Scene {
     cam.setSize(this.scale.width, this.scale.height);
   }
 
+  private zoomNow() {
+    return this.baseZoom() * this.userZoom;
+  }
+  /** Camera centre that puts your base just above the build panel. */
+  private baseCamY() {
+    const z = this.zoomNow();
+    const h = this.cameras.main.height;
+    return PY(-1.6) - (h - this.insets.bottom - h / 2) / z;
+  }
+  private enemyCamY() {
+    const z = this.zoomNow();
+    const h = this.cameras.main.height;
+    return PY(FIELD_H + 1) + (h / 2 - this.insets.top) / z;
+  }
+  private clampCamY(y: number) {
+    return Phaser.Math.Clamp(y, this.enemyCamY(), this.baseCamY());
+  }
+
+  private downAt: { x: number; y: number; camY: number; moved: boolean } | null = null;
   private onDown(p: Phaser.Input.Pointer) {
     const pts = this.input.manager.pointers.filter((q) => q.isDown);
     if (pts.length >= 2) {
       const [a, b] = pts;
       this.pinch = { d: Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y), z: this.userZoom };
-      this.drag = null;
-    } else this.drag = { x: p.x, sy: this.focusY };
+      this.downAt = null;
+    } else this.downAt = { x: p.x, y: p.y, camY: this.camY, moved: false };
   }
   private onMove(p: Phaser.Input.Pointer) {
     const pts = this.input.manager.pointers.filter((q) => q.isDown);
     if (this.pinch && pts.length >= 2) {
       const [a, b] = pts;
       const d = Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y);
-      this.userZoom = Phaser.Math.Clamp(this.pinch.z * (d / Math.max(1, this.pinch.d)), this.minZoom(), 1.8);
-      this.followUntil = this.time.now + 5000;
+      this.userZoom = Phaser.Math.Clamp(this.pinch.z * (d / Math.max(1, this.pinch.d)), 0.6, 1.6);
       return;
     }
-    if (this.drag && p.isDown) {
-      const z = this.cameras.main.zoom;
-      const dx = (p.x - this.drag.x) / z / LX;
-      if (Math.abs(p.x - this.drag.x) > 6) this.followUntil = this.time.now + 5000;
-      this.focusY = Phaser.Math.Clamp(this.drag.sy - dx, 0, FIELD_H);
+    if (this.downAt && p.isDown) {
+      const dy = p.y - this.downAt.y;
+      if (Math.abs(dy) > 8 || Math.abs(p.x - this.downAt.x) > 8) this.downAt.moved = true;
+      if (this.downAt.moved) {
+        this.view = 'free';
+        this.camY = this.clampCamY(this.downAt.camY - dy / this.zoomNow());
+      }
     }
   }
-  private onUp() {
-    this.drag = null;
+  private onUp(p: Phaser.Input.Pointer) {
+    const d = this.downAt;
+    this.downAt = null;
     this.pinch = null;
+    if (!d || d.moved || !this.onTileTap) return;
+    const w = this.cameras.main.getWorldPoint(p.x, p.y);
+    const t = this.tileAt(w.x, w.y);
+    if (t) this.onTileTap(t.col, t.row);
   }
 
   recenter() {
-    this.followUntil = 0;
     this.userZoom = 1;
+    this.view = 'base';
+    this.camY = this.baseCamY();
+  }
+  showBase() {
+    this.view = 'base';
+  }
+  showBattle() {
+    this.view = 'battle';
   }
 
   // ───────────────────────────── art cache ─────────────────────────────
@@ -299,8 +471,8 @@ export class BattleScene extends Phaser.Scene {
   /** Screen point of a unit's chest, from sim coordinates. */
   private chest(x: number, y: number, id: number, fallbackFlying: boolean): [number, number] {
     const b = this.bodies.get(id);
-    if (b) return [sx(y), sz(x) - b.lift - b.top * b.scale * RES * 0.5];
-    return [sx(y), sz(x) - (fallbackFlying ? FLY : 22)];
+    if (b) return [PX(x), PY(y) - b.lift - b.top * b.scale * RES * 0.5];
+    return [PX(x), PY(y) - (fallbackFlying ? FLY : 22)];
   }
 
   onSimEvents(sim: Sim): void {
@@ -317,32 +489,32 @@ export class BattleScene extends Phaser.Scene {
           let from: [number, number];
           if (e.dtype === 'turret') {
             // from the fort's cannon
-            from = [e.side === 0 ? sx(1) + 10 : sx(FIELD_H - 1) - 10, GROUND_FRONT * 0.55 - 255];
+            from = this.turretMuzzle(e.side as 0 | 1);
           } else from = this.chest(e.x, e.y, e.id, false);
           let to: [number, number];
-          if (e.dtype === 'turret') to = [sx(e.y2), sz(e.x2) - 22];
+          if (e.dtype === 'turret') to = [PX(e.x2), PY(e.y2) - 22];
           else if (e.value === 0 && !tb) {
             // shot at a Bastion: aim at the fort wall
-            to = [sx(e.y2), GROUND_FRONT * 0.55 - 110 - ((e.id * 37) % 60)];
-          } else to = tb ? this.chest(e.x2, e.y2, e.value, e.big) : [sx(e.y2), sz(e.x2) - (e.big ? FLY : 0) - 22];
+            to = this.baseHitPoint(e.side === 0 ? 1 : 0, e.id);
+          } else to = tb ? this.chest(e.x2, e.y2, e.value, e.big) : [PX(e.x2), PY(e.y2) - (e.big ? FLY : 0) - 22];
           this.spawnProj(e.dtype, from, to);
           if (e.dtype !== 'turret') sfx.shot(e.dtype);
           break;
         }
         case 'spark': {
-          const [x, y] = [sx(e.y), sz(e.x) - 26];
+          const [x, y] = [PX(e.x), PY(e.y) - 26];
           this.spawnFx('pow', x, y, 0, 0, 0, 0.2, 0.12, 0.3, 1, 0xdde4ff);
           sfx.clink();
           break;
         }
         case 'boom': {
           const col = e.dtype === 'arcane' ? 0x5fe8ff : 0xff9a3c;
-          this.explosion(sx(e.y), sz(e.x) - 10, e.radius, col, e.big);
+          this.explosion(PX(e.x), PY(e.y) - 10, e.radius, col, e.big);
           if (e.dtype === 'blast') sfx.boom(e.big);
           break;
         }
         case 'stomp':
-          this.dust(sx(e.y), sz(e.x), e.radius, 10);
+          this.dust(PX(e.x), PY(e.y), e.radius, 10);
           this.addShake(e.big ? 6 : 3);
           sfx.boom(true);
           break;
@@ -363,10 +535,10 @@ export class BattleScene extends Phaser.Scene {
           sfx.wave();
           break;
         case 'heal':
-          this.spawnFx('puff', sx(e.y), sz(e.x) - 40, 0, -40, 0, 0.6, 0.18, 0.08, 0.9, 0x7dffb0);
+          this.spawnFx('puff', PX(e.x), PY(e.y) - 40, 0, -40, 0, 0.6, 0.18, 0.08, 0.9, 0x7dffb0);
           break;
         case 'pounce':
-          this.dust(sx(e.y2), sz(e.x2), 0.6, 5);
+          this.dust(PX(e.x2), PY(e.y2), 0.6, 5);
           break;
         case 'cloud':
           break;
@@ -384,7 +556,7 @@ export class BattleScene extends Phaser.Scene {
     if (!p) return;
     const [x0, y0] = from;
     const [x1, y1] = to;
-    const d = Math.hypot(x1 - x0, y1 - y0) / LX;
+    const d = Math.hypot(x1 - x0, y1 - y0) / T;
     p.active = true;
     p.t = 0;
     p.x0 = x0;
@@ -454,8 +626,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private death(d: { x: number; y: number; typeId: string; side: 0 | 1; big: boolean; lift: number; key: string }) {
-    const x = sx(d.y);
-    const y = sz(d.x) - d.lift;
+    const x = PX(d.x);
+    const y = PY(d.y) - d.lift;
     const def = UNIT_BY_ID[d.typeId];
     const vehicle = !!def && def.body === 'heavy';
     const c = this.corpses.find((q) => !q.active);
@@ -476,7 +648,7 @@ export class BattleScene extends Phaser.Scene {
         // soldier: knocked back, falls flat
         c.dur = 1.2; c.vx = -fwd * 50; c.vy = -110; c.g = 700; c.rot = -fwd * 5; c.floor = y; c.rotMax = 1.45;
       }
-      c.img.setTexture(d.key, a.animated ? 'a0' : undefined).setOrigin(a.ox, a.oy).setFlipX(d.side === 1).setPosition(x, y).setScale(UNIT_SCALE / RES).setAlpha(1).setRotation(0).setVisible(true).setDepth(99 + sz(d.x));
+      c.img.setTexture(d.key, a.animated ? 'a0' : undefined).setOrigin(a.ox, a.oy).setFlipX(d.side === 1).setPosition(x, y).setScale(UNIT_SCALE / RES).setAlpha(1).setRotation(0).setVisible(true).setDepth(99 + PY(d.y));
       if (vehicle || d.lift > 0) c.img.setTint(0x3a3430);
       else c.img.clearTint();
     }
@@ -519,6 +691,7 @@ export class BattleScene extends Phaser.Scene {
     for (const d of this.pendingDeaths) this.death(d);
     this.pendingDeaths.length = 0;
 
+    if (this.frameNo % 4 === 0) this.drawGrid(sim);
     // units
     const frame = this.frameNo;
     for (const u of sim.units) {
@@ -535,8 +708,8 @@ export class BattleScene extends Phaser.Scene {
       }
       b.seen = frame;
       const fwd = u.side === 0 ? 1 : -1;
-      const ux = sx(u.py + (u.y - u.py) * a);
-      const uz = sz(u.px + (u.x - u.px) * a);
+      const ux = PX(u.px + (u.x - u.px) * a);
+      const uz = PY(u.py + (u.y - u.py) * a);
       // walk bob, attack lunge, hover
       let bob = 0;
       let tilt = 0;
@@ -620,7 +793,7 @@ export class BattleScene extends Phaser.Scene {
       if (!u.alive || u.state !== 'attack' || !u.def.attack) continue;
       if (sim.attackInterval(u) >= 0.12) continue;
       const [x0, y0] = this.chest(u.x, u.y, u.id, u.flying);
-      const [x1, y1] = u.target ? this.chest(u.target.x, u.target.y, u.target.id, u.target.flying) : [sx(u.side === 0 ? FIELD_H - BASTION_DEPTH : BASTION_DEPTH), GROUND_FRONT * 0.55 - 120];
+      const [x1, y1] = u.target ? this.chest(u.target.x, u.target.y, u.target.id, u.target.flying) : this.baseHitPoint(u.side === 0 ? 1 : 0, u.id);
       const col = u.def.attack.type === 'arcane' ? 0x5fe8ff : u.def.attack.type === 'blast' ? 0xff9a3c : 0xffe08a;
       bg.lineStyle(5, 0x1d1530, 0.6);
       bg.lineBetween(x0, y0, x1, y1);
@@ -633,7 +806,7 @@ export class BattleScene extends Phaser.Scene {
     for (const z of sim.zones) {
       if (!z.active) continue;
       zg.fillStyle(z.dps > 0 ? 0x9aff6a : 0x4ff0d0, z.dps > 0 ? 0.35 : 0.15);
-      zg.fillEllipse(sx(z.y), sz(z.x), z.r * 2 * LX, z.r * 2 * DZ * 1.6);
+      zg.fillEllipse(PX(z.x), PY(z.y), z.r * 2 * T, z.r * 2 * TV);
     }
     this.drawOverlays(sim);
 
@@ -676,10 +849,6 @@ export class BattleScene extends Phaser.Scene {
       f.img.setScale(f.s0 + (f.s1 - f.s0) * k);
       f.img.setAlpha(f.a0 * (k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4));
     }
-    for (const c of this.clouds) {
-      c.img.x += c.v * dt;
-      if (c.img.x > L + 2000) c.img.x = -1500;
-    }
 
     this.updateCamera(sim, dt);
   }
@@ -695,10 +864,10 @@ export class BattleScene extends Phaser.Scene {
       const a = u.def.attack;
       if (o.ranges && a) {
         g.lineStyle(2, col, 0.7);
-        g.strokeEllipse(sx(u.y), sz(u.x), (a.range + u.r) * 2 * LX, (a.range + u.r) * 2 * DZ);
+        g.strokeEllipse(PX(u.x), PY(u.y), (a.range + u.r) * 2 * T, (a.range + u.r) * 2 * TV);
         if (a.minRange) {
           g.lineStyle(2, 0xffffff, 0.5);
-          g.strokeEllipse(sx(u.y), sz(u.x), (a.minRange + u.r) * 2 * LX, (a.minRange + u.r) * 2 * DZ);
+          g.strokeEllipse(PX(u.x), PY(u.y), (a.minRange + u.r) * 2 * T, (a.minRange + u.r) * 2 * TV);
         }
       }
       if (o.boxes && a) {
@@ -707,11 +876,11 @@ export class BattleScene extends Phaser.Scene {
         const yA = u.y + u.dir * fwd;
         const yB = u.y - u.dir * back;
         g.lineStyle(2, col, 0.4);
-        g.strokeRect(sx(Math.min(yA, yB)), sz(u.x - SEARCH.side), Math.abs(yA - yB) * LX, SEARCH.side * 2 * DZ);
+        g.strokeRect(PX(u.x - SEARCH.side), PY(Math.max(yA, yB)), SEARCH.side * 2 * T, Math.abs(yA - yB) * TV);
       }
       if (o.detect && u.def.detector) {
         g.lineStyle(3, 0xffffff, 0.7);
-        g.strokeEllipse(sx(u.y), sz(u.x), u.def.detector * 2 * LX, u.def.detector * 2 * DZ);
+        g.strokeEllipse(PX(u.x), PY(u.y), u.def.detector * 2 * T, u.def.detector * 2 * TV);
       }
     }
   }
@@ -724,9 +893,11 @@ export class BattleScene extends Phaser.Scene {
     const massTarget = 1 - 0.28 * Phaser.Math.Clamp((n - 120) / 280, 0, 1);
     this.massZoom += (massTarget - this.massZoom) * Math.min(1, dt * 0.5);
     this.unitCount = n;
-    const z = this.baseZoom() * this.userZoom * this.massZoom;
+    void massTarget;
+    const z = this.zoomNow();
     cam.setZoom(z);
-    if (this.time.now > this.followUntil) {
+    if (this.view === 'base') this.camY += (this.baseCamY() - this.camY) * Math.min(1, dt * 5);
+    else if (this.view === 'battle') {
       // follow the fight: midpoint between the most advanced units of each side
       let f0 = -1;
       let f1 = FIELD_H + 1;
@@ -736,17 +907,14 @@ export class BattleScene extends Phaser.Scene {
         else f1 = Math.min(f1, u.y);
       }
       let target = FIELD_H / 2;
-      if (f0 >= 0 && f1 <= FIELD_H) target = f1 < FIELD_H / 2 || f0 > f1 ? f1 + 1.5 : (f0 + f1) / 2; // enemies near your base: watch them
+      if (f0 >= 0 && f1 <= FIELD_H) target = f1 < FIELD_H / 2 || f0 > f1 ? f1 + 1.5 : (f0 + f1) / 2;
       else if (f0 >= 0) target = f0;
       else if (f1 <= FIELD_H) target = f1;
-      target -= 1; // keep a little more of your own side in view
-      this.focusY += (target - this.focusY) * Math.min(1, dt * 1.5);
+      const h = cam.height;
+      const want = PY(target) + ((this.insets.top - this.insets.bottom) / 2) / z + 0 * h;
+      this.camY += (this.clampCamY(want) - this.camY) * Math.min(1, dt * 1.5);
     }
-    const viewW = (cam.width - this.rightInset) / z / LX;
-    const half = viewW / 2;
-    let fy = this.focusY;
-    if (viewW >= FIELD_H + 4) fy = FIELD_H / 2;
-    else fy = Phaser.Math.Clamp(fy, half - 3, FIELD_H - half + 3);
+    this.camY = this.clampCamY(this.camY);
     let jx = 0;
     let jy = 0;
     if (this.shake > 0.05) {
@@ -754,9 +922,7 @@ export class BattleScene extends Phaser.Scene {
       jy = (Math.random() - 0.5) * this.shake;
       this.shake *= Math.pow(0.02, dt);
     }
-    // put the middle of the road at 64% of the screen height (the HUD sits on top, the bar at the bottom)
-    const cy = GROUND_FRONT / 2 - 0.14 * (cam.height / z);
-    cam.centerOn(sx(fy) + this.rightInset / 2 / z + jx, cy + jy);
+    cam.centerOn(jx, this.camY + jy);
   }
 
   private massZoom = 1;

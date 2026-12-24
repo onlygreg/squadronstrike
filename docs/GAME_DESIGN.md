@@ -692,3 +692,11 @@ sides... they grow because they don't die and start stacking."
   damage 8.
 
 END OF BRIEF
+
+## Phase 3: simple play and the overhead view (2026-12-24)
+Greg found the game unplayable and hard to understand, and pointed at the classic arcade layout: a base on high ground per side, a grid on the ground, the fight on the low ground between. Rules elsewhere in this file still apply except where changed here.
+- **[Phase 3] View:** tilted overhead view (replaces the side view in §10). Your base and 8×10 grid sit on a raised plateau at the bottom of the screen, the enemy's at the top; ramps with chevrons lead down to the low-ground battlefield. Art and armies are our own.
+- **[Phase 3] Placing:** pick a unit in the bottom build panel, then tap a free tile on your grid (2×2 units cover the tapped tile). The unit stands on its tile and sends a copy every wave. Tap a placed unit for its card and a Remove (sell) button. The separate grid sheet, Formation, Invest, Tech, Upgrades, heroes and the sell zone are gone from matches (Lab keeps them).
+- **[Phase 3] One army each:** you pick one of the three armies on the menu; the bot plays a different one. Tier 2 unlocks at wave 5, tier 3 at wave 10 for both sides (no tech purchases).
+- **[Phase 3] Readability:** blue/red team rings under every unit, a strength meter ("You are winning / Even fight / Enemy is stronger") with live unit counts, one-line hints that never block taps, menus pause the match. Base / Battle buttons switch the camera; drag to look around.
+- **[Phase 3] Mass battles:** unit damage share 18% until wave 14, then +10% per wave (was 10% until 17).

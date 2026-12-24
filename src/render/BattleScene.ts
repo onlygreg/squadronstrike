@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { BASTION_DEPTH, FIELD_H, FIELD_W, GRID_COLS, GRID_ROWS, HERO, SEARCH } from '../data/balance';
 import { footprint, spawnCenter } from '../sim/grid';
+import { buildTopSheet, hasTop } from './topArt';
 import { UNIT_BY_ID } from '../data/units';
 import type { Controller } from '../game/controller';
 import type { Sim } from '../sim/world';
@@ -51,7 +52,7 @@ interface Body {
   img: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Image; key: string; seen: number; flashUntil: number; lungeAt: number;
   tag: Phaser.GameObjects.Text | null; top: number; lift: number; scale: number; side: 0 | 1;
 }
-interface Art { key: string; ox: number; oy: number; top: number; animated: boolean }
+interface Art { key: string; ox: number; oy: number; top: number; animated: boolean; flip: boolean }
 
 const MAX_PROJ = 360;
 const MAX_FX = 320;
@@ -335,7 +336,7 @@ export class BattleScene extends Phaser.Scene {
           img = this.add.image(0, 0, art.key, art.animated ? 'a0' : undefined);
           this.ghosts.set(key, img);
         }
-        img.setTexture(art.key, art.animated ? 'a0' : undefined).setOrigin(art.ox, art.oy).setFlipX(side === 1)
+        img.setTexture(art.key, art.animated ? 'a0' : undefined).setOrigin(art.ox, art.oy).setFlipX(art.flip)
           .setPosition(PX(p.x), PY(p.y) + 4 - (def.flying ? FLY_LIFT * 0.5 : 0)).setScale(UNIT_SCALE / RES).setAlpha(side === 0 ? 0.9 : 0.75)
           .setDepth(99 + PY(p.y));
       }
@@ -451,15 +452,20 @@ export class BattleScene extends Phaser.Scene {
     let a = this.arts.get(key);
     if (!a) {
       const def = UNIT_BY_ID[typeId];
-      if (hasRig(typeId)) {
+      if (hasTop(typeId)) {
+        const sh = buildTopSheet(def, side, hero);
+        const tex = this.textures.addCanvas(key, sh.canvas)!;
+        FRAMES.forEach((f, i) => tex.add(f, 0, i * sh.cellW, 0, sh.cellW, sh.cellH));
+        a = { key, ox: sh.ox, oy: sh.oy, top: sh.top, animated: true, flip: false };
+      } else if (hasRig(typeId)) {
         const sh = buildSheet(def, side, hero);
         const tex = this.textures.addCanvas(key, sh.canvas)!;
         FRAMES.forEach((f, i) => tex.add(f, 0, i * sh.cellW, 0, sh.cellW, sh.cellH));
-        a = { key, ox: sh.ox, oy: sh.oy, top: sh.top, animated: true };
+        a = { key, ox: sh.ox, oy: sh.oy, top: sh.top, animated: true, flip: side === 1 };
       } else {
         const r = unitArt(def, side, hero);
         this.textures.addCanvas(key, r.canvas);
-        a = { key, ox: r.ox, oy: r.oy, top: r.top, animated: false };
+        a = { key, ox: r.ox, oy: r.oy, top: r.top, animated: false, flip: side === 1 };
       }
       this.arts.set(key, a);
     }
@@ -648,7 +654,7 @@ export class BattleScene extends Phaser.Scene {
         // soldier: knocked back, falls flat
         c.dur = 1.2; c.vx = -fwd * 50; c.vy = -110; c.g = 700; c.rot = -fwd * 5; c.floor = y; c.rotMax = 1.45;
       }
-      c.img.setTexture(d.key, a.animated ? 'a0' : undefined).setOrigin(a.ox, a.oy).setFlipX(d.side === 1).setPosition(x, y).setScale(UNIT_SCALE / RES).setAlpha(1).setRotation(0).setVisible(true).setDepth(99 + PY(d.y));
+      c.img.setTexture(d.key, a.animated ? 'a0' : undefined).setOrigin(a.ox, a.oy).setFlipX(a.flip).setPosition(x, y).setScale(UNIT_SCALE / RES).setAlpha(1).setRotation(0).setVisible(true).setDepth(99 + PY(d.y));
       if (vehicle || d.lift > 0) c.img.setTint(0x3a3430);
       else c.img.clearTint();
     }
@@ -940,7 +946,7 @@ export class BattleScene extends Phaser.Scene {
       b.shadow.setVisible(true);
       b.key = art.key;
     }
-    b.img.setOrigin(art.ox, art.oy).setFlipX(u.side === 1);
+    b.img.setOrigin(art.ox, art.oy).setFlipX(art.flip);
     b.shadow.setTint(u.side === 0 ? 0x3fb6ff : 0xff4d5e);
     b.top = art.top;
     b.lift = u.flying ? FLY_LIFT : 0;

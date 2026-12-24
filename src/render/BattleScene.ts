@@ -90,7 +90,7 @@ export class BattleScene extends Phaser.Scene {
   rightInset = 0;
   private arts = new Map<string, Art>();
   private clouds: { img: Phaser.GameObjects.Image; v: number }[] = [];
-  private pendingDeaths: { x: number; y: number; typeId: string; side: 0 | 1; big: boolean; lift: number; key: string }[] = [];
+  private pendingDeaths: { x: number; y: number; typeId: string; side: 0 | 1; big: boolean; lift: number; key: string; art: Art }[] = [];
 
   constructor() {
     super('battle');
@@ -519,7 +519,7 @@ export class BattleScene extends Phaser.Scene {
           const def = UNIT_BY_ID[e.typeId];
           if (def) {
             const a = this.art(e.typeId, e.side, false);
-            this.pendingDeaths.push({ x: e.x, y: e.y, typeId: e.typeId, side: e.side, big: e.big, lift: def.flying ? FLY_LIFT : 0, key: a.key });
+            this.pendingDeaths.push({ x: e.x, y: e.y, typeId: e.typeId, side: e.side, big: e.big, lift: def.flying ? FLY_LIFT : 0, key: a.key, art: a });
           }
           if (e.big) this.addShake(5);
           sfx.death(e.big);
@@ -622,17 +622,17 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  private death(d: { x: number; y: number; typeId: string; side: 0 | 1; big: boolean; lift: number; key: string }) {
+  private death(d: { x: number; y: number; typeId: string; side: 0 | 1; big: boolean; lift: number; key: string; art: Art }) {
     const x = PX(d.x);
     const y = PY(d.y) - d.lift;
     const def = UNIT_BY_ID[d.typeId];
     const vehicle = !!def && def.body === 'heavy';
     const c = this.corpses.find((q) => !q.active);
     if (c && !this.lowFx) {
-      const a = this.arts.get(d.key)!;
       const fwd = d.side === 0 ? 1 : -1;
       c.active = true;
       c.t = 0;
+      const a = d.art;
       c.s0 = c.s1 = (UNIT_SCALE / RES) * a.k;
       c.a0 = 1;
       if (d.lift > 0) {

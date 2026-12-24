@@ -14,7 +14,7 @@ PX_PER_M = 84  # 28 world px per metre, rendered at 3x for sharpness
 TEAM = {0: (0.15, 0.93, 1.0), 1: (1.0, 0.18, 0.48)}
 
 
-def reset():
+def reset(side=0):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'
@@ -28,7 +28,7 @@ def reset():
     sc.render.image_settings.file_format = 'PNG'
     sc.render.image_settings.color_mode = 'RGBA'
     world()
-    lights()
+    lights(side)
     catcher()
     return sc
 
@@ -73,13 +73,17 @@ def light(name, kind, loc, rot, energy, color=(1, 1, 1), size=1.0):
     return ob
 
 
-def lights():
-    # key: high sun from the front-left of the camera, casting a clear shadow
-    light('key', 'SUN', (0, 0, 10), (30, 0, -40), 3.6, (1.0, 0.93, 0.85))
-    # cool fill from the other side, and coloured rims for the synthwave edge light
-    light('fill', 'SUN', (0, 0, 10), (60, 0, 140), 0.5, (0.55, 0.7, 1.0))
-    light('rimA', 'AREA', (3, 4, 3), (-60, 0, 140), 700, (0.2, 0.9, 1.0), 3)
-    light('rimB', 'AREA', (-3, 4, 3), (-60, 0, -140), 600, (1.0, 0.25, 0.75), 3)
+def lights(side=0):
+    # key: high sun from the front-left of the camera, casting a short clear shadow
+    light('key', 'SUN', (0, 0, 10), (30, 0, -40), 4.5, (1.0, 0.94, 0.86))
+    # soft sky light from straight above lifts the tops the camera mostly sees
+    light('top', 'AREA', (0, 0, 6), (0, 0, 0), 350, (0.9, 0.9, 1.0), 6)
+    light('fill', 'SUN', (0, 0, 10), (60, 0, 140), 0.8, (0.6, 0.7, 1.0))
+    # rim lights in the unit's own team colour, from both far corners, so the side reads on the body
+    t = TEAM[side]
+    light('rimA', 'AREA', (3, 4, 2.5), (-60, 0, 140), 260, t, 1.5)
+    light('rimB', 'AREA', (-3, 4, 2.5), (-60, 0, -140), 260, t, 1.5)
+    light('rimC', 'AREA', (0, -4, 2.5), (60, 0, 0), 60, t, 3)
 
 
 def catcher():
@@ -241,6 +245,17 @@ def box(size, loc=(0, 0, 0), m=None, parent=None, bevel=0.01, rot=(0, 0, 0), seg
     ob.scale = size
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     return _finish(ob, m, parent, bevel, segs)
+
+
+def capsule(r0, r1, length, loc=(0, 0, 0), m=None, parent=None, rot=(0, 0, 0), verts=12):
+    """Tapered rounded limb segment hanging down -Z from loc (smooth, subdivided)."""
+    bpy.ops.mesh.primitive_cone_add(radius1=r1, radius2=r0, depth=length, vertices=verts,
+                                    location=(loc[0], loc[1], loc[2] - length / 2), rotation=[math.radians(a) for a in rot])
+    ob = bpy.context.object
+    md = ob.modifiers.new('bev', 'BEVEL')
+    md.width = min(r0, r1) * 0.6
+    md.segments = 3
+    return _finish(ob, m, parent, 0, sub=1)
 
 
 def cyl(r, depth, loc=(0, 0, 0), m=None, parent=None, rot=(0, 0, 0), verts=24, bevel=0.005, r2=None):

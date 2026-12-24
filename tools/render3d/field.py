@@ -46,7 +46,7 @@ def setup():
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'
     sc.cycles.device = 'CPU'
-    sc.cycles.samples = 8 if QUICK else 40
+    sc.cycles.samples = 6 if QUICK else 40
     sc.cycles.use_denoising = True
     sc.view_settings.view_transform = 'Standard'
     sc.render.film_transparent = False
@@ -62,19 +62,20 @@ def setup():
     nt.links.new(sep.outputs['Z'], ramp.inputs['Fac'])
     cr = ramp.color_ramp
     cr.elements[0].position = 0.5
-    cr.elements[0].color = (0.25, 0.05, 0.3, 1)
+    cr.elements[0].color = (0.32, 0.2, 0.38, 1)
     cr.elements[1].position = 1.0
-    cr.elements[1].color = (0.03, 0.02, 0.08, 1)
+    cr.elements[1].color = (0.16, 0.18, 0.26, 1)
     e = cr.elements.new(0.62)
-    e.color = (0.12, 0.04, 0.22, 1)
+    e.color = (0.22, 0.18, 0.3, 1)
     nt.links.new(ramp.outputs['Color'], bg.inputs['Color'])
-    bg.inputs['Strength'].default_value = 0.55
-    light('moon', 'SUN', (0, 0, 10), (50, 0, -40), 1.1, (0.7, 0.78, 1.0))
+    bg.inputs['Strength'].default_value = 0.75
+    light('moon', 'SUN', (0, 0, 10), (35, 0, -40), 3.4, (0.95, 0.9, 1.0))
+    light('skyfill', 'SUN', (0, 0, 10), (0, 0, 0), 1.2, (0.85, 0.75, 1.0))
     light('fill', 'SUN', (0, 0, 10), (60, 0, 140), 0.35, (0.9, 0.5, 1.0))
     return sc
 
 
-def deck_mat(name, base=(0.085, 0.09, 0.105), team=None):
+def deck_mat(name, base=(0.2, 0.215, 0.23), team=None):
     """Steel deck plates the size of one grid tile, with wet patches and seams."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -101,7 +102,7 @@ def deck_mat(name, base=(0.085, 0.09, 0.105), team=None):
     mr = nt.nodes.new('ShaderNodeMapRange')
     mr.inputs['From Min'].default_value = 0.42
     mr.inputs['From Max'].default_value = 0.62
-    mr.inputs['To Min'].default_value = 0.06
+    mr.inputs['To Min'].default_value = 0.22
     mr.inputs['To Max'].default_value = 0.55
     nt.links.new(n.outputs['Fac'], mr.inputs['Value'])
     nt.links.new(mr.outputs['Result'], b.inputs['Roughness'])
@@ -136,8 +137,8 @@ def asphalt_mat():
     g.inputs['Detail'].default_value = 4
     nt.links.new(tc.outputs['Object'], g.inputs['Vector'])
     cr = nt.nodes.new('ShaderNodeValToRGB')
-    cr.color_ramp.elements[0].color = (0.025, 0.024, 0.03, 1)
-    cr.color_ramp.elements[1].color = (0.07, 0.066, 0.075, 1)
+    cr.color_ramp.elements[0].color = (0.045, 0.045, 0.055, 1)
+    cr.color_ramp.elements[1].color = (0.1, 0.1, 0.115, 1)
     nt.links.new(g.outputs['Fac'], cr.inputs['Fac'])
     nt.links.new(cr.outputs['Color'], b.inputs['Base Color'])
     bump = nt.nodes.new('ShaderNodeBump')
@@ -164,7 +165,7 @@ def city_mat():
     br.inputs['Mortar'].default_value = (0, 0, 0, 1)
     br.inputs['Bias'].default_value = -0.45
     nt.links.new(tc.outputs['Object'], br.inputs['Vector'])
-    b.inputs['Emission Strength'].default_value = 7.0
+    b.inputs['Emission Strength'].default_value = 12.0
     nt.links.new(br.outputs['Color'], b.inputs['Emission Color'])
     return m
 
@@ -195,7 +196,7 @@ def plateau(side):
     team = TEAM[side]
     tm = neon('edge%d' % side, team, 10)
     deck = deck_mat('deck%d' % side)
-    concrete = mat('wall', (0.03, 0.03, 0.04), rough=0.7, noise=0.5)
+    concrete = mat('wall', (0.12, 0.12, 0.15), rough=0.7, noise=0.5)
     half = X(FIELD_W + 1)
     if side == 0:
         y0, y1 = Y(-12), Y(RAMP0[0])
@@ -228,6 +229,15 @@ def plateau(side):
     rm = deck_mat('ramp%d' % side, (0.07, 0.072, 0.08))
     loft([[(-w, ra, -2), (w, ra, -2), (w, ra, zA), (-w, ra, zA)],
           [(-w, rb, -2), (w, rb, -2), (w, rb, zB), (-w, rb, zB)]], rm, None, 0.0)
+    cm = neon('chev%d' % side, team, 5)
+    d = 1 if side == 0 else -1
+    for cx in (-1.5, 0, 1.5):
+        for j in (0, 1):
+            yc = (ra + rb) / 2 + d * (j * 0.7 - 0.3)
+            zc = (zA + zB) / 2 + 0.05
+            for kk in (-1, 1):
+                b = box((0.75, 0.14, 0.05), (X(FIELD_W / 2 + cx) + kk * 0.27, yc - d * 0.2, zc + 0.04), cm, None, 0.02)
+                b.rotation_euler = (math.atan2(zB - zA, rb - ra), 0, math.radians(kk * d * -35))
     for k in (-1, 1):
         # ramp side walls with light strips
         loft([[(k * w, ra, -2), (k * (w + 0.35), ra, -2), (k * (w + 0.35), ra, zA + 0.3), (k * w, ra, zA + 0.3)],
@@ -264,7 +274,7 @@ def low_ground():
             box((0.9, 0.18, 0.1), (x - k * 0.4, yy, 3.0), pole, None, 0.02)
             box((0.5, 0.1, 0.04), (x - k * 0.55, yy, 2.94), neon('lamp%d' % i, c, 14), None, 0.01)
             ld = bpy.data.lights.new('sl', 'SPOT')
-            ld.energy = 420
+            ld.energy = 1500
             ld.color = c
             ld.spot_size = math.radians(95)
             ld.spot_blend = 0.6
@@ -279,7 +289,7 @@ def low_ground():
             (k * rnd.uniform(w - 0.9, w - 0.25), rnd.uniform(y0 + 1, y1 - 1), 0.1), debris, None, 0.02,
             rot=(0, 0, rnd.uniform(0, 90)))
     # jersey barriers at the lane edges
-    jb = mat('barrier', (0.06, 0.06, 0.065), rough=0.7, noise=0.6)
+    jb = mat('barrier', (0.3, 0.3, 0.32), rough=0.7, noise=0.6)
     for i in range(6):
         k = rnd.choice((-1, 1))
         yy = rnd.uniform(y0 + 2, y1 - 2)
@@ -303,8 +313,8 @@ def base(side):
     """Command base: armoured bunker block, sensor tower, twin rail-gun turret, landing marks."""
     team = TEAM[side]
     tm = neon('bt%d' % side, team, 10)
-    arm = mat('barm', (0.12, 0.125, 0.14), metal=0.5, rough=0.32, coat=0.7, noise=0.35, seams=1.2)
-    armD = mat('barmD', (0.03, 0.032, 0.038), metal=0.6, rough=0.35, coat=0.5)
+    arm = mat('barm', (0.3, 0.31, 0.33), metal=0.5, rough=0.32, coat=0.7, noise=0.35, seams=1.2)
+    armD = mat('barmD', (0.1, 0.105, 0.115), metal=0.6, rough=0.35, coat=0.5)
     glass = mat('bglass', (0.01, 0.012, 0.02), metal=0.2, rough=0.04, coat=1.0)
     gun = mat('bgun', (0.02, 0.02, 0.025), metal=0.9, rough=0.3)
     s = 1 if side == 0 else -1
@@ -384,6 +394,20 @@ def main():
     sc.render.resolution_x = wpx
     sc.render.resolution_y = hpx
     sc.render.resolution_percentage = 100
+    try:
+        sc.use_nodes = True
+        nt = sc.node_tree
+        rl = nt.nodes['Render Layers']
+        comp = nt.nodes['Composite']
+        gl = nt.nodes.new('CompositorNodeGlare')
+        gl.glare_type = 'FOG_GLOW'
+        gl.quality = 'MEDIUM'
+        gl.threshold = 0.9
+        gl.size = 7
+        nt.links.new(rl.outputs['Image'], gl.inputs['Image'])
+        nt.links.new(gl.outputs['Image'], comp.inputs['Image'])
+    except Exception as ex:
+        print('no glare', ex)
     out = os.path.join(ROOT, 'public', 'field.png')
     sc.render.filepath = out
     sc.render.image_settings.file_format = 'PNG'
